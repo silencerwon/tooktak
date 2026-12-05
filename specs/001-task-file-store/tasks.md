@@ -27,11 +27,11 @@
 
 **Purpose**: 워크스페이스와 크레이트의 뼈대 구성
 
-- [ ] T001 Cargo 워크스페이스 정의와 공통 설정(edition 2024, 공통 lint)을 `Cargo.toml`에 작성
-- [ ] T002 [P] 코어 크레이트 뼈대와 의존성(`serde`, `serde_yaml_ng`, `chrono`, `thiserror`, `tempfile`, `unicode-normalization`)을 `crates/tooktak-core/Cargo.toml`, `crates/tooktak-core/src/lib.rs`에 작성
-- [ ] T003 [P] CLI 크레이트 뼈대와 의존성(`clap`, `serde_json`, 개발용 `assert_cmd`, `tempfile`)을 `crates/tooktak-cli/Cargo.toml`, `crates/tooktak-cli/src/main.rs`에 작성
-- [ ] T004 [P] 빌드 산출물 제외 규칙(`target/`)을 `.gitignore`에 추가하고 포맷 설정을 `rustfmt.toml`에 작성
-- [ ] T005 `cargo build --workspace`와 `cargo test --workspace`가 빈 상태로 통과하는지 확인
+- [x] T001 Cargo 워크스페이스 정의와 공통 설정(edition 2024, 공통 lint)을 `Cargo.toml`에 작성
+- [x] T002 [P] 코어 크레이트 뼈대와 의존성(`serde_yaml_ng`, `chrono`, `thiserror`, `tempfile`, `unicode-normalization`)을 `crates/tooktak-core/Cargo.toml`, `crates/tooktak-core/src/lib.rs`에 작성
+- [x] T003 [P] CLI 크레이트 뼈대와 의존성(`clap`, `serde_json`, `chrono`, 개발용 `tempfile`)을 `crates/tooktak-cli/Cargo.toml`, `crates/tooktak-cli/src/main.rs`에 작성
+- [x] T004 [P] 빌드 산출물 제외 규칙(`target/`)을 `.gitignore`에 추가하고 포맷 설정을 `rustfmt.toml`에 작성
+- [x] T005 `cargo build --workspace`와 `cargo test --workspace`가 빈 상태로 통과하는지 확인
 
 ---
 
@@ -41,17 +41,17 @@
 
 **⚠️ CRITICAL**: 이 단계가 끝나기 전에는 사용자 스토리 작업을 시작하지 않음
 
-- [ ] T006 오류 종류와 문제 종류를 `data-model.md`의 "검증 규칙과 오류 종류", "불러오기 결과" 표대로 `crates/tooktak-core/src/error.rs`에 정의
-- [ ] T007 `Task`, `Status`, `Due` 타입을 `data-model.md`의 "할 일", "상태", "마감일" 표대로 `crates/tooktak-core/src/model.rs`에 정의 (`Task.id`, `Task.title`, `Task.status`, `Task.order`, `Task.due`, `Task.links`, `Task.attachments`, `Task.source_text`, `Task.created`, `Task.updated`, `Task.completed`, 포맷 버전, 모르는 항목)
-- [ ] T008 [P] 프론트매터와 본문의 파싱, 직렬화 단위 테스트를 `crates/tooktak-core/src/format.rs`의 테스트 모듈에 작성 (`contracts/file-format.md`의 예시, 키 순서, 값이 없는 선택 키 생략, CRLF 읽기, 본문 바이트 보존)
-- [ ] T009 [P] 파일 이름 생성과 NFC 정규화 단위 테스트를 `crates/tooktak-core/src/slug.rs`의 테스트 모듈에 작성 (금지 문자, 이모지, 30자 제한, 남는 글자가 없는 제목, 번호 9999 초과)
-- [ ] T010 프론트매터와 본문의 파싱, 직렬화를 `crates/tooktak-core/src/format.rs`에 구현 (순서가 유지되는 매핑, 아는 키를 정해진 순서로 쓰고 모르는 키를 뒤에 붙임)
-- [ ] T011 [P] 파일 이름 생성과 NFC 정규화를 `crates/tooktak-core/src/slug.rs`에 구현
-- [ ] T012 저장 폴더 열기, 할 일 불러오기, 안전한 쓰기 단위 테스트를 `crates/tooktak-core/src/store.rs`의 테스트 모듈에 작성 (하위 폴더 생성, `tasks/` 바로 아래 `.md`만 읽기, 점으로 시작하는 파일 무시, 임시 파일 후 이름 변경, 값이 같으면 다시 쓰지 않음)
-- [ ] T013 저장 폴더 열기, 할 일 불러오기(`LoadReport`), 안전한 쓰기, 번호 찾기를 `crates/tooktak-core/src/store.rs`에 구현 (`research.md` R7, R8)
-- [ ] T014 공통 옵션(`--store`, `TOOKTAK_STORE`, `--json`)과 하위 명령의 틀을 `crates/tooktak-cli/src/args.rs`에 정의
-- [ ] T015 사람이 읽는 출력과 JSON 출력의 틀(성공, 실패, 문제 목록)을 `crates/tooktak-cli/src/output.rs`에 구현
-- [ ] T016 저장 폴더 미지정 시 종료 코드 2를 확인하는 테스트를 `crates/tooktak-cli/tests/cli.rs`에 먼저 작성한 뒤 오류 종류를 종료 코드 0, 1, 2로 바꾸는 진입점을 `crates/tooktak-cli/src/main.rs`에 구현
+- [x] T006 오류 종류와 문제 종류를 `data-model.md`의 "검증 규칙과 오류 종류", "불러오기 결과" 표대로 `crates/tooktak-core/src/error.rs`에 정의
+- [x] T007 `Task`, `Status`, `Due` 타입을 `data-model.md`의 "할 일", "상태", "마감일" 표대로 `crates/tooktak-core/src/model.rs`에 정의 (`Task.id`, `Task.title`, `Task.status`, `Task.order`, `Task.due`, `Task.links`, `Task.attachments`, `Task.source_text`, `Task.created`, `Task.updated`, `Task.completed`, 포맷 버전, 모르는 항목)
+- [x] T008 [P] 프론트매터와 본문의 파싱, 직렬화 단위 테스트를 `crates/tooktak-core/src/format.rs`의 테스트 모듈에 작성 (`contracts/file-format.md`의 예시, 키 순서, 값이 없는 선택 키 생략, CRLF 읽기, 본문 바이트 보존)
+- [x] T009 [P] 파일 이름 생성과 NFC 정규화 단위 테스트를 `crates/tooktak-core/src/slug.rs`의 테스트 모듈에 작성 (금지 문자, 이모지, 30자 제한, 남는 글자가 없는 제목, 번호 9999 초과)
+- [x] T010 프론트매터와 본문의 파싱, 직렬화를 `crates/tooktak-core/src/format.rs`에 구현 (순서가 유지되는 매핑, 아는 키를 정해진 순서로 쓰고 모르는 키를 뒤에 붙임)
+- [x] T011 [P] 파일 이름 생성과 NFC 정규화를 `crates/tooktak-core/src/slug.rs`에 구현
+- [x] T012 저장 폴더 열기, 할 일 불러오기, 안전한 쓰기 단위 테스트를 `crates/tooktak-core/src/store.rs`의 테스트 모듈에 작성 (하위 폴더 생성, `tasks/` 바로 아래 `.md`만 읽기, 점으로 시작하는 파일 무시, 임시 파일 후 이름 변경, 값이 같으면 다시 쓰지 않음)
+- [x] T013 저장 폴더 열기, 할 일 불러오기(`LoadReport`), 안전한 쓰기, 번호 찾기를 `crates/tooktak-core/src/store.rs`에 구현 (`research.md` R7, R8)
+- [x] T014 공통 옵션(`--store`, `TOOKTAK_STORE`, `--json`)과 하위 명령의 틀을 `crates/tooktak-cli/src/args.rs`에 정의
+- [x] T015 사람이 읽는 출력과 JSON 출력의 틀(성공, 실패, 문제 목록)을 `crates/tooktak-cli/src/output.rs`에 구현
+- [x] T016 저장 폴더 미지정 시 종료 코드 2를 확인하는 테스트를 `crates/tooktak-cli/tests/cli.rs`에 먼저 작성한 뒤 오류 종류를 종료 코드 0, 1, 2로 바꾸는 진입점을 `crates/tooktak-cli/src/main.rs`에 구현
 
 **Checkpoint**: 할 일 파일을 읽고 쓰는 기반이 준비되어 사용자 스토리 구현을 시작할 수 있는 상태
 
@@ -65,20 +65,20 @@
 
 ### Tests for User Story 1
 
-- [ ] T017 [P] [US1] 제목, 상태, 순서, 마감일 입력의 검증 단위 테스트를 `crates/tooktak-core/src/validate.rs`의 테스트 모듈에 작성 (`data-model.md`의 `Task.title`, `Task.status`, `Task.order`, `Task.due`)
-- [ ] T018 [P] [US1] 맨 뒤 순서 계산 단위 테스트를 `crates/tooktak-core/src/order.rs`의 테스트 모듈에 작성 (끝나지 않은 할 일이 없을 때 1, 빈 번호가 있을 때)
-- [ ] T019 [P] [US1] 거르기와 정렬 단위 테스트를 `crates/tooktak-core/src/query.rs`의 테스트 모듈에 작성 (기본 목록, 상태로 거르기, `today`, `week`, `overdue`, 순서가 같을 때 번호 순)
-- [ ] T020 [P] [US1] User Story 1의 수락 시나리오 8개를 통합 테스트로 `crates/tooktak-cli/tests/cli.rs`에 작성 (`add`, `list`, `show`, `--json` 출력 형식 포함)
+- [x] T017 [P] [US1] 제목, 상태, 순서, 마감일 입력의 검증 단위 테스트를 `crates/tooktak-core/src/validate.rs`의 테스트 모듈에 작성 (`data-model.md`의 `Task.title`, `Task.status`, `Task.order`, `Task.due`)
+- [x] T018 [P] [US1] 맨 뒤 순서 계산 단위 테스트를 `crates/tooktak-core/src/order.rs`의 테스트 모듈에 작성 (끝나지 않은 할 일이 없을 때 1, 빈 번호가 있을 때)
+- [x] T019 [P] [US1] 거르기와 정렬 단위 테스트를 `crates/tooktak-core/src/query.rs`의 테스트 모듈에 작성 (기본 목록, 상태로 거르기, `today`, `week`, `overdue`, 순서가 같을 때 번호 순)
+- [x] T020 [P] [US1] User Story 1의 수락 시나리오 8개를 통합 테스트로 `crates/tooktak-cli/tests/cli.rs`에 작성 (`add`, `list`, `show`, `--json` 출력 형식 포함)
 
 ### Implementation for User Story 1
 
-- [ ] T021 [P] [US1] 입력 검증을 `crates/tooktak-core/src/validate.rs`에 구현 (`data-model.md`의 `Task.title`, `Task.status`, `Task.order`, `Task.due`)
-- [ ] T022 [P] [US1] 맨 뒤 순서 계산을 `crates/tooktak-core/src/order.rs`에 구현
-- [ ] T023 [P] [US1] 거르기와 정렬을 `crates/tooktak-core/src/query.rs`에 구현
-- [ ] T024 [US1] 할 일 등록(번호 부여, 맨 뒤 순서, 생성 시각과 수정 시각 기록, 파일 이름 생성)과 번호로 찾기를 `crates/tooktak-core/src/store.rs`에 구현하고 공개 API를 `crates/tooktak-core/src/lib.rs`에 노출
-- [ ] T025 [US1] `add`, `list`, `show` 명령의 인자와 입력 형식 해석(상태의 한국어 이름, 마감일 형식)을 `crates/tooktak-cli/src/args.rs`에 구현
-- [ ] T026 [US1] 할 일 하나와 목록의 출력(한국어 상태 이름, "기한 지남" 표시, JSON)을 `crates/tooktak-cli/src/output.rs`에 구현
-- [ ] T027 [US1] `add`, `list`, `show` 명령의 실행을 `crates/tooktak-cli/src/main.rs`에 연결하고 T020의 테스트 통과를 확인
+- [x] T021 [P] [US1] 입력 검증을 `crates/tooktak-core/src/validate.rs`에 구현 (`data-model.md`의 `Task.title`, `Task.status`, `Task.order`, `Task.due`)
+- [x] T022 [P] [US1] 맨 뒤 순서 계산을 `crates/tooktak-core/src/order.rs`에 구현
+- [x] T023 [P] [US1] 거르기와 정렬을 `crates/tooktak-core/src/query.rs`에 구현
+- [x] T024 [US1] 할 일 등록(번호 부여, 맨 뒤 순서, 생성 시각과 수정 시각 기록, 파일 이름 생성)과 번호로 찾기를 `crates/tooktak-core/src/store.rs`에 구현하고 공개 API를 `crates/tooktak-core/src/lib.rs`에 노출
+- [x] T025 [US1] `add`, `list`, `show` 명령의 인자와 입력 형식 해석(상태의 한국어 이름, 마감일 형식)을 `crates/tooktak-cli/src/args.rs`에 구현
+- [x] T026 [US1] 할 일 하나와 목록의 출력(한국어 상태 이름, "기한 지남" 표시, JSON)을 `crates/tooktak-cli/src/output.rs`에 구현
+- [x] T027 [US1] `add`, `list`, `show` 명령의 실행을 `crates/tooktak-cli/src/main.rs`에 연결하고 T020의 테스트 통과를 확인
 
 **Checkpoint**: 명령줄에서 할 일을 등록하고 조회하는 최소 기능이 동작하는 상태
 
@@ -92,13 +92,13 @@
 
 ### Tests for User Story 2
 
-- [ ] T028 [P] [US2] 순서 밀기 단위 테스트를 `crates/tooktak-core/src/order.rs`의 테스트 모듈에 작성 (`data-model.md` "순서"의 예시, 빈 번호에서 멈춤, 대상의 원래 자리를 빈 번호로 봄)
+- [x] T028 [P] [US2] 순서 밀기 단위 테스트를 `crates/tooktak-core/src/order.rs`의 테스트 모듈에 작성 (`data-model.md` "순서"의 예시, 빈 번호에서 멈춤, 대상의 원래 자리를 빈 번호로 봄)
 - [ ] T029 [P] [US2] 상태 변경 규칙 단위 테스트를 `crates/tooktak-core/src/model.rs`의 테스트 모듈에 작성 (`data-model.md` "상태를 변경할 때 함께 바뀌는 항목" 표의 일곱 가지 경우)
 - [ ] T030 [P] [US2] User Story 2의 수락 시나리오 6개를 통합 테스트로 `crates/tooktak-cli/tests/cli.rs`에 추가 (`edit`, 실패 시 파일이 바뀌지 않는지 포함)
 
 ### Implementation for User Story 2
 
-- [ ] T031 [P] [US2] 순서 밀기 계산을 `crates/tooktak-core/src/order.rs`에 구현
+- [x] T031 [P] [US2] 순서 밀기 계산을 `crates/tooktak-core/src/order.rs`에 구현
 - [ ] T032 [P] [US2] 상태 변경 규칙(순서와 완료 시각 처리)을 `crates/tooktak-core/src/model.rs`에 구현
 - [ ] T033 [US2] 할 일 수정(바뀐 값만 반영, 수정 시각 갱신, 밀리는 할 일을 뒤에서부터 쓰고 대상을 마지막에 씀)을 `crates/tooktak-core/src/store.rs`에 구현 (`research.md` R7)
 - [ ] T034 [US2] `edit` 명령의 인자(`--title`, `--detail`, `--order`, `--due`, `--no-due`, `--status`)와 실행을 `crates/tooktak-cli/src/args.rs`, `crates/tooktak-cli/src/main.rs`에 구현하고 T030의 테스트 통과를 확인
@@ -262,4 +262,8 @@ T023 query.rs
 
 - 태스크 하나 또는 논리적으로 묶이는 태스크 묶음마다 커밋
 - 체크포인트마다 해당 스토리를 따로 검증
-- 구현 시작 전에 Rust 도구 설치와 크레이트 버전 확인이 필요함 (`plan.md` "구현 전에 필요한 준비")
+- 모듈의 단위 테스트는 `#[path]`로 연결한 `<모듈>_tests.rs` 파일에 둠
+  - 예: `crates/tooktak-core/src/format.rs`의 테스트 모듈은 `crates/tooktak-core/src/format_tests.rs`
+- `add --order`가 순서 밀기를 쓰므로 T028과 T031은 User Story 1과 함께 구현함
+- Rust 1.100.1을 Homebrew의 rustup으로 설치함
+  - 셸의 PATH에 `/opt/homebrew/opt/rustup/bin`이 필요함

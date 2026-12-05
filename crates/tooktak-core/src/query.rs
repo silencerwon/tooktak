@@ -1,0 +1,77 @@
+//! Filtering and sorting. See `data-model.md` "마감일".
+
+use std::cmp::Ordering;
+
+use chrono::{Datelike, Duration};
+
+use crate::Timestamp;
+use crate::model::{Status, Task, end_of_day};
+use crate::store::StoredTask;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DueFilter {
+    Today,
+    Week,
+    Overdue,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Filter {
+    pub statuses: Vec<Status>,
+    pub due: Option<DueFilter>,
+    pub all: bool,
+}
+
+/// True when an unfinished task is past its deadline.
+pub fn is_overdue(task: &Task, now: Timestamp) -> bool {
+    !task.status.is_finished()
+        && task
+            .due
+            .is_some_and(|due| due.deadline(*now.offset()) < now)
+}
+
+/// Filters and sorts tasks for listing.
+///
+/// Tasks with an order come first (smaller order, then smaller number). Tasks without an order
+/// follow, newest number first.
+pub fn select<'a>(tasks: &'a [StoredTask], filter: &Filter, now: Timestamp) -> Vec<&'a StoredTask> {
+    let offset = *now.offset();
+    let today_end = end_of_day(now.date_naive(), offset);
+    let days_to_sunday = 6 - i64::from(now.weekday().num_days_from_monday());
+    let week_end = today_end + Duration::days(days_to_sunday);
+
+    let mut selected: Vec<&StoredTask> = tasks
+        .iter()
+        .filter(|stored| {
+            let task = &stored.task;
+            if filter.statuses.is_empty() {
+                filter.all || !task.status.is_finished()
+            } else {
+                filter.statuses.contains(&task.status)
+            }
+        })
+        .filter(|stored| match filter.due {
+            None => true,
+            Some(kind) => stored.task.due.is_some_and(|due| {
+                let deadline = due.deadline(offset);
+                match kind {
+                    DueFilter::Overdue => is_overdue(&stored.task, now),
+                    DueFilter::Today => deadline <= today_end,
+                    DueFilter::Week => deadline <= week_end,
+                }
+            }),
+        })
+        .collect();
+
+    selected.sort_by(|a, b| match (a.task.order, b.task.order) {
+        (Some(x), Some(y)) => x.cmp(&y).then(a.task.id.cmp(&b.task.id)),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => b.task.id.cmp(&a.task.id),
+    });
+    selected
+}
+
+#[cfg(test)]
+#[path = "query_tests.rs"]
+mod tests;

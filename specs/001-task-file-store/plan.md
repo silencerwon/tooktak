@@ -14,16 +14,16 @@
 
 ## Technical Context
 
-**Language/Version**: Rust 안정 버전 (edition 2024)
+**Language/Version**: Rust 1.100 (edition 2024)
 
 **Primary Dependencies**:
 
-- 코어: `serde`, `serde_yaml_ng`, `chrono`, `thiserror`, `tempfile`, `unicode-normalization`
-- CLI: `clap`(derive), `serde_json`
+- 코어: `serde_yaml_ng`, `chrono`, `thiserror`, `tempfile`, `unicode-normalization`
+- CLI: `clap`(derive, env), `serde_json`, `chrono`
 
 **Storage**: 사용자가 지정한 저장 폴더의 파일 (Markdown, 첨부 파일), 데이터베이스 없음
 
-**Testing**: `cargo test`, CLI 통합 테스트는 `assert_cmd`와 `tempfile`
+**Testing**: `cargo test`, CLI 통합 테스트는 표준 라이브러리의 `Command`와 `tempfile`
 
 **Target Platform**: macOS (Apple Silicon), 코어는 이후 Android와 iOS에서도 빌드할 대상
 
@@ -125,8 +125,8 @@ crates/
 
 ## 구현 전에 필요한 준비
 
-- Rust 도구 설치 (rustup): 현재 이 Mac에 설치되어 있지 않음
-- 크레이트의 최신 버전과 유지 보수 상태 확인: 특히 `serde_yaml_ng`
+- Rust 도구 설치: Homebrew의 rustup으로 1.100.1을 설치함 (2026-12-05)
+- 크레이트 버전 확인: crates.io에서 최신 버전을 확인함 (`serde_yaml_ng` 0.10.0)
 
 ## Complexity Tracking
 

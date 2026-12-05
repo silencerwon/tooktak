@@ -138,7 +138,8 @@
 - **Decision**
   - 코어는 `thiserror`로 오류 종류를 정의하고 CLI가 오류 종류를 종료 코드와 안내문으로 바꿈
   - 코어 단위 테스트: `cargo test`
-  - CLI 통합 테스트: `assert_cmd`와 임시 폴더(`tempfile`)
+  - CLI 통합 테스트: 표준 라이브러리의 `Command`로 실행 파일을 실행하고 임시 폴더(`tempfile`)를 씀
+    - Cargo가 테스트에 실행 파일 경로(`CARGO_BIN_EXE_tooktak`)를 주므로 `assert_cmd`는 쓰지 않음
   - 강제 종료 테스트(SC-007)와 1,000개 성능 테스트(SC-002)는 `#[ignore]`로 표시하고 따로 실행함
 - **Rationale**
   - 원칙 VI이 코어의 테스트 우선 개발과 읽고 다시 저장하는 검증을 요구함
