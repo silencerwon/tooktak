@@ -63,6 +63,42 @@ impl Status {
     }
 }
 
+/// What a status change does to the order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OrderEffect {
+    Keep,
+    Clear,
+    MoveToEnd,
+}
+
+/// What a status change does to the completion time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompletedEffect {
+    Keep,
+    Set,
+    Clear,
+}
+
+/// The side effects of changing the status. See `data-model.md` "상태".
+pub fn transition(from: Status, to: Status) -> (OrderEffect, CompletedEffect) {
+    if from == to {
+        return (OrderEffect::Keep, CompletedEffect::Keep);
+    }
+    let order = match (from.is_finished(), to.is_finished()) {
+        (false, false) => OrderEffect::Keep,
+        (_, true) => OrderEffect::Clear,
+        (true, false) => OrderEffect::MoveToEnd,
+    };
+    let completed = if to == Status::Done {
+        CompletedEffect::Set
+    } else if from == Status::Done {
+        CompletedEffect::Clear
+    } else {
+        CompletedEffect::Keep
+    };
+    (order, completed)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Due {
     Date(NaiveDate),
@@ -134,3 +170,7 @@ pub struct Task {
     /// Front matter keys Tooktak does not know, in original order.
     pub extra: Mapping,
 }
+
+#[cfg(test)]
+#[path = "model_tests.rs"]
+mod tests;

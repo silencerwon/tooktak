@@ -26,6 +26,18 @@ pub fn order(value: u32) -> Result<u32, Error> {
     }
 }
 
+/// Checks that a source link is an http or https address.
+pub fn link(raw: &str) -> Result<String, Error> {
+    let trimmed = raw.trim();
+    let rest = trimmed
+        .strip_prefix("https://")
+        .or_else(|| trimmed.strip_prefix("http://"));
+    match rest {
+        Some(rest) if !rest.is_empty() => Ok(trimmed.to_string()),
+        _ => Err(Error::InvalidLink(raw.to_string())),
+    }
+}
+
 pub fn status(raw: &str) -> Result<Status, Error> {
     Status::parse(raw).ok_or_else(|| Error::InvalidStatus(raw.to_string()))
 }

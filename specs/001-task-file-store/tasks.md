@@ -93,15 +93,15 @@
 ### Tests for User Story 2
 
 - [x] T028 [P] [US2] 순서 밀기 단위 테스트를 `crates/tooktak-core/src/order.rs`의 테스트 모듈에 작성 (`data-model.md` "순서"의 예시, 빈 번호에서 멈춤, 대상의 원래 자리를 빈 번호로 봄)
-- [ ] T029 [P] [US2] 상태 변경 규칙 단위 테스트를 `crates/tooktak-core/src/model.rs`의 테스트 모듈에 작성 (`data-model.md` "상태를 변경할 때 함께 바뀌는 항목" 표의 일곱 가지 경우)
-- [ ] T030 [P] [US2] User Story 2의 수락 시나리오 6개를 통합 테스트로 `crates/tooktak-cli/tests/cli.rs`에 추가 (`edit`, 실패 시 파일이 바뀌지 않는지 포함)
+- [x] T029 [P] [US2] 상태 변경 규칙 단위 테스트를 `crates/tooktak-core/src/model.rs`의 테스트 모듈에 작성 (`data-model.md` "상태를 변경할 때 함께 바뀌는 항목" 표의 일곱 가지 경우)
+- [x] T030 [P] [US2] User Story 2의 수락 시나리오 6개를 통합 테스트로 `crates/tooktak-cli/tests/cli.rs`에 추가 (`edit`, 실패 시 파일이 바뀌지 않는지 포함)
 
 ### Implementation for User Story 2
 
 - [x] T031 [P] [US2] 순서 밀기 계산을 `crates/tooktak-core/src/order.rs`에 구현
-- [ ] T032 [P] [US2] 상태 변경 규칙(순서와 완료 시각 처리)을 `crates/tooktak-core/src/model.rs`에 구현
-- [ ] T033 [US2] 할 일 수정(바뀐 값만 반영, 수정 시각 갱신, 밀리는 할 일을 뒤에서부터 쓰고 대상을 마지막에 씀)을 `crates/tooktak-core/src/store.rs`에 구현 (`research.md` R7)
-- [ ] T034 [US2] `edit` 명령의 인자(`--title`, `--detail`, `--order`, `--due`, `--no-due`, `--status`)와 실행을 `crates/tooktak-cli/src/args.rs`, `crates/tooktak-cli/src/main.rs`에 구현하고 T030의 테스트 통과를 확인
+- [x] T032 [P] [US2] 상태 변경 규칙(순서와 완료 시각 처리)을 `crates/tooktak-core/src/model.rs`에 구현
+- [x] T033 [US2] 할 일 수정(바뀐 값만 반영, 수정 시각 갱신, 밀리는 할 일을 뒤에서부터 쓰고 대상을 마지막에 씀)을 `crates/tooktak-core/src/store.rs`에 구현 (`research.md` R7)
+- [x] T034 [US2] `edit` 명령의 인자(`--title`, `--detail`, `--order`, `--due`, `--no-due`, `--status`)와 실행을 `crates/tooktak-cli/src/args.rs`, `crates/tooktak-cli/src/main.rs`에 구현하고 T030의 테스트 통과를 확인
 
 **Checkpoint**: User Story 1과 2가 각각 따로 동작하는 상태
 
@@ -115,15 +115,15 @@
 
 ### Tests for User Story 3
 
-- [ ] T035 [P] [US3] 첨부 파일과 원문 텍스트 파일 단위 테스트를 `crates/tooktak-core/src/attach.rs`의 테스트 모듈에 작성 (복사, 이름이 겹칠 때 `-2`, 제거 시 파일 삭제, 없는 파일 거부, 원문 텍스트 바이트 보존, NFC와 NFD 경로 비교, `..` 경로 거부)
-- [ ] T036 [P] [US3] User Story 3의 수락 시나리오 5개를 통합 테스트로 `crates/tooktak-cli/tests/cli.rs`에 추가
+- [x] T035 [P] [US3] 첨부 파일과 원문 텍스트 파일 단위 테스트를 `crates/tooktak-core/src/attach.rs`의 테스트 모듈에 작성 (복사, 이름이 겹칠 때 `-2`, 제거 시 파일 삭제, 없는 파일 거부, 원문 텍스트 바이트 보존, NFC와 NFD 경로 비교, `..` 경로 거부)
+- [x] T036 [P] [US3] User Story 3의 수락 시나리오 5개를 통합 테스트로 `crates/tooktak-cli/tests/cli.rs`에 추가
 
 ### Implementation for User Story 3
 
-- [ ] T037 [US3] 첨부 파일 복사와 제거, 원문 텍스트 파일 쓰기와 읽기, 없는 첨부 파일 확인을 `crates/tooktak-core/src/attach.rs`에 구현 (`data-model.md`의 `Task.attachments`, `Task.source_text`, `Task.links`)
-- [ ] T038 [US3] 등록과 수정에 원문 처리를 연결(검증에 실패하면 어떤 파일도 복사하지 않음)하도록 `crates/tooktak-core/src/store.rs`를 수정
-- [ ] T039 [US3] `add`와 `edit`의 원문 옵션(`--link`, `--remove-link`, `--attach`, `--detach`, `--source-text`, `--source-file`, `--no-source-text`)을 `crates/tooktak-cli/src/args.rs`, `crates/tooktak-cli/src/main.rs`에 구현
-- [ ] T040 [US3] 상세 조회 출력에 원문 링크, 첨부 파일("(파일 없음)" 표시 포함), 원문 텍스트를 `crates/tooktak-cli/src/output.rs`에 추가하고 T036의 테스트 통과를 확인
+- [x] T037 [US3] 첨부 파일 복사와 제거, 원문 텍스트 파일 쓰기와 읽기, 없는 첨부 파일 확인을 `crates/tooktak-core/src/attach.rs`에 구현 (`data-model.md`의 `Task.attachments`, `Task.source_text`, `Task.links`)
+- [x] T038 [US3] 등록과 수정에 원문 처리를 연결(검증에 실패하면 어떤 파일도 복사하지 않음)하도록 `crates/tooktak-core/src/store.rs`를 수정
+- [x] T039 [US3] `add`와 `edit`의 원문 옵션(`--link`, `--remove-link`, `--attach`, `--detach`, `--source-text`, `--source-file`, `--no-source-text`)을 `crates/tooktak-cli/src/args.rs`, `crates/tooktak-cli/src/main.rs`에 구현
+- [x] T040 [US3] 상세 조회 출력에 원문 링크, 첨부 파일("(파일 없음)" 표시 포함), 원문 텍스트를 `crates/tooktak-cli/src/output.rs`에 추가하고 T036의 테스트 통과를 확인
 
 **Checkpoint**: User Story 1~3이 각각 따로 동작하는 상태
 
@@ -137,15 +137,15 @@
 
 ### Tests for User Story 4
 
-- [ ] T041 [P] [US4] 읽고 다시 저장해도 바이트가 같은지 검증하는 테스트를 `crates/tooktak-core/tests/roundtrip.rs`에 작성 (SC-003, 모르는 키 보존, 본문 보존)하고 저장 폴더를 다른 위치로 복사한 뒤 할 일과 첨부 파일이 그대로 조회되는지 검증하는 테스트를 같은 파일에 작성 (SC-005)
-- [ ] T042 [P] [US4] 직접 수정한 파일과 깨진 파일의 테스트를 `crates/tooktak-core/tests/external_edit.rs`에 작성 (`contracts/file-format.md` "읽을 수 없는 파일"의 다섯 가지 경우, 번호 없는 파일, 제목뿐인 파일, 중복 번호, 순서가 같은 파일, 더 새로운 포맷 버전)
-- [ ] T043 [P] [US4] User Story 4의 수락 시나리오 5개를 통합 테스트로 `crates/tooktak-cli/tests/cli.rs`에 추가 (문제 목록의 출력, 깨진 파일이 바뀌지 않는지 포함)
+- [x] T041 [P] [US4] 읽고 다시 저장해도 바이트가 같은지 검증하는 테스트를 `crates/tooktak-core/tests/roundtrip.rs`에 작성 (SC-003, 모르는 키 보존, 본문 보존)하고 저장 폴더를 다른 위치로 복사한 뒤 할 일과 첨부 파일이 그대로 조회되는지 검증하는 테스트를 같은 파일에 작성 (SC-005)
+- [x] T042 [P] [US4] 직접 수정한 파일과 깨진 파일의 테스트를 `crates/tooktak-core/tests/external_edit.rs`에 작성 (`contracts/file-format.md` "읽을 수 없는 파일"의 다섯 가지 경우, 번호 없는 파일, 제목뿐인 파일, 중복 번호, 순서가 같은 파일, 더 새로운 포맷 버전)
+- [x] T043 [P] [US4] User Story 4의 수락 시나리오 5개를 통합 테스트로 `crates/tooktak-cli/tests/cli.rs`에 추가 (문제 목록의 출력, 깨진 파일이 바뀌지 않는지 포함)
 
 ### Implementation for User Story 4
 
-- [ ] T044 [US4] 빠진 값 채우기(`id`, `tooktak`, `created`, `updated`, 끝나지 않은 할 일의 `order`)와 파일 기록을 `crates/tooktak-core/src/store.rs`에 구현 (`contracts/file-format.md` "프론트매터의 키" 표의 "없을 때" 열, 입력 검증을 통과한 뒤에만 기록)
-- [ ] T045 [US4] 문제 찾기(`unreadable`, `duplicate_id`, `missing_attachment`, `newer_format`)와 중복 번호를 지정한 수정, 삭제의 거부를 `crates/tooktak-core/src/store.rs`에 구현
-- [ ] T046 [US4] 문제 목록을 사람이 읽는 형태(표준 오류)와 JSON의 `problems`로 출력하도록 `crates/tooktak-cli/src/output.rs`를 수정하고 T041~T043의 테스트 통과를 확인
+- [x] T044 [US4] 빠진 값 채우기(`id`, `tooktak`, `created`, `updated`, 끝나지 않은 할 일의 `order`)와 파일 기록을 `crates/tooktak-core/src/store.rs`에 구현 (`contracts/file-format.md` "프론트매터의 키" 표의 "없을 때" 열, 입력 검증을 통과한 뒤에만 기록)
+- [x] T045 [US4] 문제 찾기(`unreadable`, `duplicate_id`, `missing_attachment`, `newer_format`)와 중복 번호를 지정한 수정, 삭제의 거부를 `crates/tooktak-core/src/store.rs`에 구현
+- [x] T046 [US4] 문제 목록을 사람이 읽는 형태(표준 오류)와 JSON의 `problems`로 출력하도록 `crates/tooktak-cli/src/output.rs`를 수정하고 T041~T043의 테스트 통과를 확인
 
 **Checkpoint**: User Story 1~4가 각각 따로 동작하는 상태
 
@@ -159,13 +159,13 @@
 
 ### Tests for User Story 5
 
-- [ ] T047 [P] [US5] 삭제, 복구, 영구 삭제 단위 테스트를 `crates/tooktak-core/src/trash.rs`의 테스트 모듈에 작성 (첨부 파일 폴더 이동 순서, 중간에 멈춘 뒤 다시 실행, 휴지통의 번호를 새 번호 계산에 포함, 복구 시 삭제 전의 순서 유지)
-- [ ] T048 [P] [US5] User Story 5의 수락 시나리오 3개를 통합 테스트로 `crates/tooktak-cli/tests/cli.rs`에 추가 (`purge`의 `--yes`, 터미널이 아닐 때 종료 코드 2 포함)
+- [x] T047 [P] [US5] 삭제, 복구, 영구 삭제 단위 테스트를 `crates/tooktak-core/src/trash.rs`의 테스트 모듈에 작성 (첨부 파일 폴더 이동 순서, 중간에 멈춘 뒤 다시 실행, 휴지통의 번호를 새 번호 계산에 포함, 복구 시 삭제 전의 순서 유지)
+- [x] T048 [P] [US5] User Story 5의 수락 시나리오 3개를 통합 테스트로 `crates/tooktak-cli/tests/cli.rs`에 추가 (`purge`의 `--yes`, 터미널이 아닐 때 종료 코드 2 포함)
 
 ### Implementation for User Story 5
 
-- [ ] T049 [US5] 삭제, 휴지통 목록, 복구, 영구 삭제를 `crates/tooktak-core/src/trash.rs`에 구현 (`research.md` R7의 이동 순서)
-- [ ] T050 [US5] `rm`, `trash`, `restore`, `purge` 명령의 인자, 확인 질문, 실행을 `crates/tooktak-cli/src/args.rs`, `crates/tooktak-cli/src/main.rs`에 구현하고 T047, T048의 테스트 통과를 확인
+- [x] T049 [US5] 삭제, 휴지통 목록, 복구, 영구 삭제를 `crates/tooktak-core/src/trash.rs`에 구현 (`research.md` R7의 이동 순서)
+- [x] T050 [US5] `rm`, `trash`, `restore`, `purge` 명령의 인자, 확인 질문, 실행을 `crates/tooktak-cli/src/args.rs`, `crates/tooktak-cli/src/main.rs`에 구현하고 T047, T048의 테스트 통과를 확인
 
 **Checkpoint**: 모든 사용자 스토리가 각각 따로 동작하는 상태
 

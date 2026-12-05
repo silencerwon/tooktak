@@ -280,3 +280,367 @@ fn broken_files_are_reported_and_left_alone() {
     assert_eq!(human.status.code(), Some(0));
     assert!(String::from_utf8_lossy(&human.stderr).contains("broken.md"));
 }
+
+// ---- User Story 2 ----
+
+fn orders(env: &Env) -> Vec<(u64, Value)> {
+    let listed = env.ok(&["list", "--all"]);
+    let mut pairs: Vec<(u64, Value)> = listed["tasks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|task| (task["id"].as_u64().unwrap(), task["order"].clone()))
+        .collect();
+    pairs.sort_by_key(|pair| pair.0);
+    pairs
+}
+
+#[test]
+fn us2_s1_edit_changes_only_the_given_fields() {
+    let env = Env::new();
+    let before = env.ok(&["add", "관리비 납부"])["task"].clone();
+    let after =
+        env.ok(&["edit", "1", "--title", "관리비 이체", "--due", "2026-12-10"])["task"].clone();
+    assert_eq!(after["title"], "관리비 이체");
+    assert_eq!(after["due"], "2026-12-10");
+    for key in ["id", "order", "status", "created", "file", "detail"] {
+        assert_eq!(after[key], before[key], "{key}");
+    }
+}
+
+#[test]
+fn us2_s2_moving_to_the_front_shifts_the_others() {
+    let env = Env::new();
+    for title in ["A", "B", "C"] {
+        env.ok(&["add", title]);
+    }
+    env.ok(&["edit", "3", "--order", "1"]);
+    assert_eq!(orders(&env), [(1, 2.into()), (2, 3.into()), (3, 1.into())]);
+    assert_eq!(ids(&env.ok(&["list"])), [3, 1, 2]);
+}
+
+#[test]
+fn us2_s3_s4_completing_and_reopening() {
+    let env = Env::new();
+    env.ok(&["add", "A"]);
+    env.ok(&["add", "B"]);
+    let done = env.ok(&["edit", "1", "--status", "done"])["task"].clone();
+    assert!(done["completed"].is_string());
+    assert_eq!(done["order"], Value::Null);
+    assert_eq!(ids(&env.ok(&["list"])), [2]);
+
+    let reopened = env.ok(&["edit", "1", "--status", "할 일"])["task"].clone();
+    assert_eq!(reopened["completed"], Value::Null);
+    assert_eq!(reopened["order"], 3);
+    assert_eq!(ids(&env.ok(&["list"])), [2, 1]);
+}
+
+#[test]
+fn us2_s5_invalid_values_are_rejected_without_changes() {
+    let env = Env::new();
+    env.ok(&["add", "A"]);
+    let file = env.task_files().remove(0);
+    let before = text_of(&file);
+    for (args, kind, code) in [
+        (vec!["edit", "1", "--status", "later"], "InvalidStatus", 2),
+        (vec!["edit", "1", "--order", "0"], "InvalidOrder", 2),
+        (vec!["edit", "1", "--due", "someday"], "InvalidDue", 2),
+        (
+            vec!["edit", "1", "--status", "done", "--order", "1"],
+            "OrderOnFinished",
+            2,
+        ),
+        (vec!["edit", "1"], "NothingToEdit", 2),
+        (vec!["edit", "9", "--title", "x"], "TaskNotFound", 1),
+    ] {
+        let (exit, value) = env.json(&args);
+        assert_eq!(exit, code, "{args:?}");
+        assert_eq!(value["error"]["kind"], kind);
+    }
+    assert_eq!(text_of(&file), before);
+    let human = env.run(&["edit", "1", "--status", "later"]);
+    assert!(String::from_utf8_lossy(&human.stderr).contains("todo"));
+}
+
+#[test]
+fn us2_s6_clearing_the_due_date() {
+    let env = Env::new();
+    env.ok(&["add", "A", "--due", "2026-12-10"]);
+    assert_eq!(
+        env.ok(&["edit", "1", "--no-due"])["task"]["due"],
+        Value::Null
+    );
+}
+
+// ---- User Story 3 ----
+
+fn outside_file(env: &Env, name: &str, content: &[u8]) -> String {
+    let path = env.store.parent().unwrap().join(name);
+    std::fs::write(&path, content).unwrap();
+    path.to_str().unwrap().to_string()
+}
+
+#[test]
+fn us3_s1_s2_s3_sources_are_kept_with_the_task() {
+    let env = Env::new();
+    let capture = outside_file(&env, "capture.png", b"img");
+    let source = "[Web발신]  반품 접수 완료 \n  둘째 줄";
+    env.ok(&[
+        "add",
+        "택배 반품",
+        "--link",
+        "https://example.com/return",
+        "--attach",
+        &capture,
+        "--source-text",
+        source,
+    ]);
+    std::fs::remove_file(&capture).unwrap();
+    let task = env.ok(&["show", "1"])["task"].clone();
+    assert_eq!(
+        task["links"],
+        serde_json::json!(["https://example.com/return"])
+    );
+    assert_eq!(
+        task["attachments"],
+        serde_json::json!([{ "path": "attachments/0001/capture.png", "exists": true }])
+    );
+    assert_eq!(task["source_text"], source);
+    assert_eq!(
+        std::fs::read(env.store.join("attachments/0001/capture.png")).unwrap(),
+        b"img"
+    );
+    let human = String::from_utf8(env.run(&["show", "1"]).stdout).unwrap();
+    assert!(human.contains("https://example.com/return") && human.contains("둘째 줄"));
+}
+
+#[test]
+fn us3_s3_source_text_from_a_file_is_kept_byte_for_byte() {
+    let env = Env::new();
+    let content = "첫 줄\r\n\t탭과 줄 끝 공백  \n\n";
+    let file = outside_file(&env, "message.txt", content.as_bytes());
+    env.ok(&["add", "문자", "--source-file", &file]);
+    assert_eq!(
+        std::fs::read(env.store.join("attachments/0001/source.txt")).unwrap(),
+        content.as_bytes()
+    );
+    assert_eq!(env.ok(&["show", "1"])["task"]["source_text"], content);
+}
+
+#[test]
+fn us3_s4_sources_can_be_added_and_removed_later() {
+    let env = Env::new();
+    env.ok(&["add", "A"]);
+    let capture = outside_file(&env, "capture.png", b"img");
+    let with = env.ok(&[
+        "edit",
+        "1",
+        "--link",
+        "https://example.com/a",
+        "--attach",
+        &capture,
+        "--source-text",
+        "원문",
+    ])["task"]
+        .clone();
+    assert_eq!(
+        with["attachments"][0]["path"],
+        "attachments/0001/capture.png"
+    );
+    let without = env.ok(&[
+        "edit",
+        "1",
+        "--remove-link",
+        "https://example.com/a",
+        "--detach",
+        "capture.png",
+        "--no-source-text",
+    ])["task"]
+        .clone();
+    assert_eq!(without["links"], serde_json::json!([]));
+    assert_eq!(without["attachments"], serde_json::json!([]));
+    assert_eq!(without["source_text"], Value::Null);
+    assert!(!env.store.join("attachments/0001/capture.png").exists());
+}
+
+#[test]
+fn us3_s5_missing_attachment_file_is_rejected() {
+    let env = Env::new();
+    let (code, value) = env.json(&["add", "A", "--attach", "/no/such/file.png"]);
+    assert_eq!(code, 2);
+    assert_eq!(value["error"]["kind"], "AttachmentNotFound");
+    assert!(env.task_files().is_empty());
+    let (code, value) = env.json(&["add", "A", "--link", "example.com"]);
+    assert_eq!(
+        (code, value["error"]["kind"].as_str()),
+        (2, Some("InvalidLink"))
+    );
+}
+
+#[test]
+fn deleted_attachment_is_marked_missing() {
+    let env = Env::new();
+    let capture = outside_file(&env, "capture.png", b"img");
+    env.ok(&["add", "A", "--attach", &capture]);
+    std::fs::remove_file(env.store.join("attachments/0001/capture.png")).unwrap();
+    let shown = env.ok(&["show", "1"]);
+    assert_eq!(shown["task"]["attachments"][0]["exists"], false);
+    assert_eq!(shown["problems"][0]["kind"], "missing_attachment");
+    let human = String::from_utf8(env.run(&["show", "1"]).stdout).unwrap();
+    assert!(human.contains("(파일 없음)"));
+}
+
+// ---- User Story 4 ----
+
+#[test]
+fn us4_s1_s2_hand_edited_and_hand_made_files() {
+    let env = Env::new();
+    env.ok(&["add", "A"]);
+    let file = env.task_files().remove(0);
+    std::fs::write(
+        &file,
+        text_of(&file).replace("title: A", "title: 직접 고친 제목\ndue: 2026-12-24"),
+    )
+    .unwrap();
+    std::fs::write(
+        env.store.join("tasks/mine.md"),
+        "---\nid: 5\ntitle: 직접 만든 할 일\ncreated: 2026-12-01T10:00:00+09:00\nupdated: 2026-12-01T10:00:00+09:00\n---\n",
+    )
+    .unwrap();
+    let task = env.ok(&["show", "1"])["task"].clone();
+    assert_eq!(
+        (task["title"].as_str(), task["due"].as_str()),
+        (Some("직접 고친 제목"), Some("2026-12-24"))
+    );
+    assert_eq!(ids(&env.ok(&["list"])), [1, 5]);
+}
+
+#[test]
+fn us4_s3_broken_file_among_ten_good_ones() {
+    let env = Env::new();
+    for n in 1..=10 {
+        env.ok(&["add", &format!("할 일 {n}")]);
+    }
+    let broken = env.store.join("tasks/broken.md");
+    std::fs::write(&broken, "---\ntitle: 닫히지 않음\n").unwrap();
+    let listed = env.ok(&["list"]);
+    assert_eq!(ids(&listed).len(), 10);
+    assert_eq!(listed["problems"].as_array().unwrap().len(), 1);
+    assert_eq!(listed["problems"][0]["file"], "tasks/broken.md");
+    assert!(listed["problems"][0]["message"].is_string());
+    assert_eq!(text_of(&broken), "---\ntitle: 닫히지 않음\n");
+}
+
+#[test]
+fn us4_s4_unknown_keys_survive_an_edit() {
+    let env = Env::new();
+    env.ok(&["add", "A"]);
+    let file = env.task_files().remove(0);
+    std::fs::write(
+        &file,
+        text_of(&file).replacen("\n---\n", "\nmemo: 직접 추가\n---\n", 1),
+    )
+    .unwrap();
+    env.ok(&["edit", "1", "--due", "2026-12-12"]);
+    let text = text_of(&file);
+    assert!(
+        text.contains("due: 2026-12-12\n") && text.contains("\nmemo: 직접 추가\n---\n"),
+        "{text}"
+    );
+}
+
+#[test]
+fn us4_s5_title_only_file_gets_a_number() {
+    let env = Env::new();
+    env.ok(&["add", "A"]);
+    let file = env.store.join("tasks/note.md");
+    std::fs::write(&file, "---\ntitle: 제목만\n---\n").unwrap();
+    let listed = env.ok(&["list"]);
+    assert_eq!(ids(&listed), [1, 2]);
+    assert_eq!(listed["tasks"][1]["status"], "todo");
+    assert_eq!(listed["tasks"][1]["order"], 2);
+    assert!(text_of(&file).contains("\nid: 2\n"));
+}
+
+#[test]
+fn duplicate_numbers_block_edit_and_rm() {
+    let env = Env::new();
+    env.ok(&["add", "A"]);
+    let file = env.task_files().remove(0);
+    std::fs::copy(&file, env.store.join("tasks/copy.md")).unwrap();
+    let listed = env.ok(&["list"]);
+    assert_eq!(ids(&listed), [1, 1]);
+    assert_eq!(listed["problems"][0]["kind"], "duplicate_id");
+    for args in [vec!["edit", "1", "--title", "x"], vec!["rm", "1"]] {
+        let (code, value) = env.json(&args);
+        assert_eq!(
+            (code, value["error"]["kind"].as_str()),
+            (1, Some("DuplicateId"))
+        );
+    }
+    assert_eq!(env.task_files().len(), 2);
+}
+
+// ---- User Story 5 ----
+
+#[test]
+fn us5_s1_s2_remove_and_restore() {
+    let env = Env::new();
+    let capture = outside_file(&env, "receipt.jpg", b"img");
+    env.ok(&["add", "A"]);
+    env.ok(&["add", "정산", "--attach", &capture, "--source-text", "원문"]);
+    let before = env.ok(&["show", "2"])["task"].clone();
+
+    let removed = env.ok(&["rm", "2"]);
+    assert_eq!(
+        (
+            removed["task"]["id"].as_u64(),
+            removed["task"]["title"].as_str()
+        ),
+        (Some(2), Some("정산"))
+    );
+    assert_eq!(ids(&env.ok(&["list", "--all"])), [1]);
+    assert_eq!(ids(&env.ok(&["trash"])), [2]);
+    assert_eq!(env.json(&["show", "2"]).0, 1);
+
+    let restored = env.ok(&["restore", "2"])["task"].clone();
+    assert_eq!(restored, before);
+    assert_eq!(env.ok(&["show", "2"])["task"], before);
+    assert_eq!(ids(&env.ok(&["trash"])), Vec::<u64>::new());
+}
+
+#[test]
+fn us5_s3_purge_needs_confirmation_and_cannot_be_undone() {
+    let env = Env::new();
+    let capture = outside_file(&env, "receipt.jpg", b"img");
+    env.ok(&["add", "정산", "--attach", &capture]);
+    env.ok(&["rm", "1"]);
+
+    // Tests do not run in a terminal, so a purge without --yes must be refused.
+    let (code, value) = env.json(&["purge", "1"]);
+    assert_eq!(
+        (code, value["error"]["kind"].as_str()),
+        (2, Some("ConfirmationRequired"))
+    );
+    assert_eq!(ids(&env.ok(&["trash"])), [1]);
+
+    let purged = env.ok(&["purge", "1", "--yes"]);
+    assert_eq!(purged["task"]["title"], "정산");
+    assert_eq!(ids(&env.ok(&["trash"])), Vec::<u64>::new());
+    assert!(!env.store.join("trash/attachments/0001").exists());
+    let (code, value) = env.json(&["restore", "1"]);
+    assert_eq!(
+        (code, value["error"]["kind"].as_str()),
+        (1, Some("TaskNotFound"))
+    );
+    let (code, _) = env.json(&["purge", "1", "--yes"]);
+    assert_eq!(code, 1);
+}
+
+#[test]
+fn removed_numbers_are_not_reused() {
+    let env = Env::new();
+    env.ok(&["add", "A"]);
+    env.ok(&["rm", "1"]);
+    assert_eq!(env.ok(&["add", "B"])["task"]["id"], 2);
+}

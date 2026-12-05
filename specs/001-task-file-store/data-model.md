@@ -139,7 +139,8 @@
 | `InvalidOrder` | 1보다 작거나 정수가 아닌 순서 | 2 |
 | `InvalidDue` | 해석할 수 없는 날짜 | 2 |
 | `OrderOnFinished` | 끝난 할 일에 순서를 지정 | 2 |
-| `AttachmentNotFound` | 첨부할 파일이 없음 | 2 |
+| `InvalidLink` | `http://`나 `https://`로 시작하지 않는 원문 링크 | 2 |
+| `AttachmentNotFound` | 첨부할 파일이 없음, 제거할 첨부 파일 이름이 할 일에 없음 | 2 |
 | `TaskNotFound` | 없는 번호 | 1 |
 | `DuplicateId` | 중복된 번호를 지정한 수정이나 삭제 | 1 |
 | `StoreUnavailable` | 저장 폴더가 없거나 쓸 수 없음 | 1 |

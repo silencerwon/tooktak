@@ -64,7 +64,7 @@
 | `--attach <파일>`, `--detach <파일 이름>` | 첨부 파일 추가, 제거 |
 | `--source-text <글>`, `--source-file <파일>`, `--no-source-text` | 원문 텍스트 지정, 지움 |
 
-- 옵션을 하나도 주지 않으면 종료 코드 2
+- 옵션을 하나도 주지 않으면 종료 코드 2 (오류 종류 `NothingToEdit`)
 - 지정한 값이 현재 값과 같으면 파일을 바꾸지 않음
 - 결과: 수정한 할 일 (FR-008, FR-010, FR-011, FR-018, FR-021)
 
@@ -92,7 +92,8 @@
 
 - 휴지통의 할 일 하나를 영구 삭제함
 - `--yes`가 없고 터미널에서 실행하면 확인 질문을 함
-- `--yes`가 없고 터미널이 아니면 종료 코드 2로 끝냄
+- `--yes`가 없고 터미널이 아니면 종료 코드 2로 끝냄 (오류 종류 `ConfirmationRequired`)
+  - 확인 질문에 `y`가 아닌 답을 해도 같은 오류로 끝냄
 - 결과: 삭제한 할 일의 번호와 제목
 
 ## 입력 형식
@@ -150,6 +151,9 @@
 ```
 
 - `kind` 값은 [data-model.md](../data-model.md)의 오류 종류와 문제 종류를 따름
+  - 명령줄에만 있는 오류 종류: `StoreNotSet`, `NothingToEdit`, `ConfirmationRequired`, `SourceFileUnreadable`
+  - `SourceFileUnreadable`: `--source-file`의 파일을 읽을 수 없거나 UTF-8이 아님, 종료 코드 2
+- `purge`의 `task`에는 `id`와 `title`만 넣음
 - 키를 추가하는 변경은 호환되는 변경으로 봄
   - 키를 없애거나 뜻을 바꾸는 변경은 호환되지 않는 변경으로 봄
 

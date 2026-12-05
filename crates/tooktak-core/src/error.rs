@@ -19,6 +19,8 @@ pub enum Error {
     InvalidDue(String),
     #[error("끝난 할 일에는 순서를 지정할 수 없음")]
     OrderOnFinished,
+    #[error("원문 링크 '{0}'은(는) http:// 또는 https://로 시작해야 함")]
+    InvalidLink(String),
     #[error("첨부할 파일을 찾을 수 없음: {0}")]
     AttachmentNotFound(PathBuf),
     #[error("번호 {0}인 할 일이 없음")]
@@ -41,6 +43,7 @@ impl Error {
             Error::InvalidOrder => "InvalidOrder",
             Error::InvalidDue(_) => "InvalidDue",
             Error::OrderOnFinished => "OrderOnFinished",
+            Error::InvalidLink(_) => "InvalidLink",
             Error::AttachmentNotFound(_) => "AttachmentNotFound",
             Error::TaskNotFound(_) => "TaskNotFound",
             Error::DuplicateId(_) => "DuplicateId",
@@ -59,6 +62,7 @@ impl Error {
                 | Error::InvalidOrder
                 | Error::InvalidDue(_)
                 | Error::OrderOnFinished
+                | Error::InvalidLink(_)
                 | Error::AttachmentNotFound(_)
         )
     }

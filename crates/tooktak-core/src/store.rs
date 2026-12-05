@@ -1,13 +1,14 @@
 //! Store folder access: loading, safe writes, number assignment. See `research.md` R5, R7, R8.
 
+use std::collections::HashMap;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use chrono::Timelike;
 
-use crate::model::{Due, FORMAT_VERSION, Status, Task};
-use crate::{Error, Problem, ProblemKind, Timestamp, format, order, slug, validate};
+use crate::model::{CompletedEffect, Due, FORMAT_VERSION, OrderEffect, Status, Task, transition};
+use crate::{Error, Problem, ProblemKind, Timestamp, attach, format, order, slug, validate};
 
 /// A task together with its file path relative to the store root.
 #[derive(Debug, Clone, PartialEq)]
@@ -22,7 +23,7 @@ pub struct LoadReport {
     pub problems: Vec<Problem>,
 }
 
-/// Input for registering a task. Values are already validated.
+/// Input for registering a task.
 #[derive(Debug, Clone, Default)]
 pub struct NewTask {
     pub title: String,
@@ -30,6 +31,10 @@ pub struct NewTask {
     pub status: Option<Status>,
     pub order: Option<u32>,
     pub due: Option<Due>,
+    pub links: Vec<String>,
+    /// Files to copy into the store.
+    pub attach: Vec<PathBuf>,
+    pub source_text: Option<String>,
 }
 
 impl NewTask {
@@ -42,17 +47,99 @@ impl NewTask {
                 return Err(Error::OrderOnFinished);
             }
         }
+        for link in &self.links {
+            validate::link(link)?;
+        }
+        attach::check_sources(&self.attach)?;
         Ok(title)
+    }
+}
+
+/// Changes to one task. A field left at its default is not changed.
+#[derive(Debug, Clone, Default)]
+pub struct TaskEdit {
+    pub title: Option<String>,
+    pub detail: Option<String>,
+    pub status: Option<Status>,
+    pub order: Option<u32>,
+    /// `Some(None)` clears the due date.
+    pub due: Option<Option<Due>>,
+    pub add_links: Vec<String>,
+    pub remove_links: Vec<String>,
+    /// Files to copy into the store.
+    pub attach: Vec<PathBuf>,
+    /// File names of attachments to remove.
+    pub detach: Vec<String>,
+    /// `Some(None)` removes the source text.
+    pub source_text: Option<Option<String>>,
+}
+
+impl TaskEdit {
+    /// True when the edit asks for no change at all.
+    pub fn is_empty(&self) -> bool {
+        self.title.is_none()
+            && self.detail.is_none()
+            && self.status.is_none()
+            && self.order.is_none()
+            && self.due.is_none()
+            && self.add_links.is_empty()
+            && self.remove_links.is_empty()
+            && self.attach.is_empty()
+            && self.detach.is_empty()
+            && self.source_text.is_none()
     }
 }
 
 #[derive(Debug, Clone)]
 pub struct Store {
-    root: PathBuf,
+    pub(crate) root: PathBuf,
 }
 
-const TASKS_DIR: &str = "tasks";
-const TRASH_TASKS_DIR: &str = "trash/tasks";
+pub(crate) const TASKS_DIR: &str = "tasks";
+pub(crate) const TRASH_TASKS_DIR: &str = "trash/tasks";
+
+/// Parsed task files with their relative paths, and the files that could not be read.
+pub(crate) type ParsedFiles = (Vec<(String, format::Parsed)>, Vec<Problem>);
+
+/// The result of reading `tasks/` without writing anything.
+pub(crate) struct Scan {
+    pub tasks: Vec<StoredTask>,
+    /// Tasks whose missing values were filled in memory and still have to be written.
+    dirty: Vec<StoredTask>,
+    pub problems: Vec<Problem>,
+    /// The number the next new task gets.
+    pub next_id: u32,
+}
+
+impl Scan {
+    /// Finds the only task with this number.
+    pub fn locate(&self, id: u32) -> Result<&StoredTask, Error> {
+        let mut found = self.tasks.iter().filter(|stored| stored.task.id == id);
+        match (found.next(), found.next()) {
+            (Some(stored), None) => Ok(stored),
+            (Some(_), Some(_)) => Err(Error::DuplicateId(id)),
+            (None, _) => Err(Error::TaskNotFound(id)),
+        }
+    }
+
+    fn others(&self, id: u32) -> impl Iterator<Item = &Task> {
+        self.tasks
+            .iter()
+            .map(|stored| &stored.task)
+            .filter(move |task| task.id != id)
+    }
+}
+
+fn whole_seconds(at: Timestamp) -> Timestamp {
+    at.with_nanosecond(0).unwrap_or(at)
+}
+
+fn modified_at(path: &Path) -> Option<Timestamp> {
+    let modified = fs::metadata(path).ok()?.modified().ok()?;
+    Some(whole_seconds(
+        chrono::DateTime::<chrono::Local>::from(modified).fixed_offset(),
+    ))
+}
 
 impl Store {
     /// Opens an existing store folder.
@@ -81,16 +168,24 @@ impl Store {
         &self.root
     }
 
-    /// Loads every task file directly under `tasks/`.
+    /// Loads every task file directly under `tasks/`. Values missing from a file (number,
+    /// format version, timestamps, order) are filled and written back to that file.
     pub fn load(&self) -> Result<LoadReport, Error> {
-        self.read_tasks(TASKS_DIR)
+        let scan = self.scan()?;
+        self.persist(&scan)?;
+        Ok(LoadReport {
+            tasks: scan.tasks,
+            problems: scan.problems,
+        })
     }
 
-    fn read_tasks(&self, relative_dir: &str) -> Result<LoadReport, Error> {
-        let mut report = LoadReport::default();
+    /// Parses every `.md` file directly under `relative_dir`, in file name order.
+    pub(crate) fn read_parsed(&self, relative_dir: &str) -> Result<ParsedFiles, Error> {
+        let mut parsed = Vec::new();
+        let mut problems = Vec::new();
         let dir = self.root.join(relative_dir);
         if !dir.is_dir() {
-            return Ok(report);
+            return Ok((parsed, problems));
         }
         let mut names = Vec::new();
         for entry in fs::read_dir(&dir)? {
@@ -103,66 +198,178 @@ impl Store {
         names.sort();
         for name in names {
             let file = format!("{relative_dir}/{name}");
-            let parsed = fs::read(dir.join(&name))
+            let result = fs::read(dir.join(&name))
                 .map_err(|error| error.to_string())
                 .and_then(|bytes| String::from_utf8(bytes).map_err(|_| "UTF-8이 아님".to_string()))
-                .and_then(|text| format::parse(&text))
-                .and_then(format::Parsed::into_task);
-            match parsed {
-                Ok(task) => report.tasks.push(StoredTask { task, file }),
-                Err(message) => {
-                    report.problems.push(Problem {
-                        kind: ProblemKind::Unreadable,
-                        file,
-                        message,
+                .and_then(|text| format::parse(&text));
+            match result {
+                Ok(task) => parsed.push((file, task)),
+                Err(message) => problems.push(Problem {
+                    kind: ProblemKind::Unreadable,
+                    file,
+                    message,
+                }),
+            }
+        }
+        Ok((parsed, problems))
+    }
+
+    /// Reads `tasks/` and fills missing values in memory. Writes nothing.
+    pub(crate) fn scan(&self) -> Result<Scan, Error> {
+        let (parsed, mut problems) = self.read_parsed(TASKS_DIR)?;
+        let (trashed, _) = self.read_parsed(TRASH_TASKS_DIR)?;
+
+        let mut next_id = parsed
+            .iter()
+            .chain(&trashed)
+            .filter_map(|(_, task)| task.id)
+            .max()
+            .unwrap_or(0)
+            + 1;
+        // Orders left on finished tasks do not count. See `data-model.md` "순서".
+        let mut next_order = parsed
+            .iter()
+            .filter(|(_, task)| !task.status.is_finished())
+            .filter_map(|(_, task)| task.order)
+            .max()
+            .map_or(1, |largest| largest + 1);
+
+        let mut tasks = Vec::new();
+        let mut dirty = Vec::new();
+        for (file, parsed) in parsed {
+            let mut filled = parsed.version.is_none();
+            let id = parsed.id.unwrap_or_else(|| {
+                filled = true;
+                next_id += 1;
+                next_id - 1
+            });
+            let order = if parsed.order.is_none() && !parsed.status.is_finished() {
+                filled = true;
+                next_order += 1;
+                Some(next_order - 1)
+            } else {
+                parsed.order
+            };
+            let (created, updated) = match (parsed.created, parsed.updated) {
+                (Some(created), Some(updated)) => (created, updated),
+                (created, updated) => {
+                    filled = true;
+                    let stamp = modified_at(&self.root.join(&file)).ok_or_else(|| {
+                        io::Error::other(format!("{file}의 수정 시각을 읽을 수 없음"))
+                    })?;
+                    (created.unwrap_or(stamp), updated.unwrap_or(stamp))
+                }
+            };
+            let version = parsed.version.unwrap_or(FORMAT_VERSION);
+            if version > FORMAT_VERSION {
+                problems.push(Problem {
+                    kind: ProblemKind::NewerFormat,
+                    file: file.clone(),
+                    message: format!(
+                        "포맷 버전 {version}의 파일이어서 아는 항목만 읽음 (지원 버전 {FORMAT_VERSION})"
+                    ),
+                });
+            }
+            for path in parsed.attachments.iter().chain(&parsed.source_text) {
+                if !attach::exists(&self.root, path) {
+                    problems.push(Problem {
+                        kind: ProblemKind::MissingAttachment,
+                        file: file.clone(),
+                        message: format!("첨부 파일이 없음: {path}"),
                     });
                 }
             }
+            let stored = StoredTask {
+                task: Task {
+                    id,
+                    title: parsed.title,
+                    detail: parsed.detail,
+                    status: parsed.status,
+                    order,
+                    due: parsed.due,
+                    links: parsed.links,
+                    attachments: parsed.attachments,
+                    source_text: parsed.source_text,
+                    created,
+                    updated,
+                    completed: parsed.completed,
+                    format_version: version,
+                    extra: parsed.extra,
+                },
+                file,
+            };
+            if filled {
+                dirty.push(stored.clone());
+            }
+            tasks.push(stored);
         }
-        report.tasks.sort_by_key(|stored| stored.task.id);
-        Ok(report)
+
+        let mut counts: HashMap<u32, usize> = HashMap::new();
+        for stored in &tasks {
+            *counts.entry(stored.task.id).or_default() += 1;
+        }
+        for stored in tasks.iter().filter(|stored| counts[&stored.task.id] > 1) {
+            problems.push(Problem {
+                kind: ProblemKind::DuplicateId,
+                file: stored.file.clone(),
+                message: format!("번호 {}인 할 일이 여러 개임", stored.task.id),
+            });
+        }
+
+        tasks.sort_by_key(|stored| stored.task.id);
+        Ok(Scan {
+            tasks,
+            dirty,
+            problems,
+            next_id,
+        })
+    }
+
+    /// Writes the values `scan` filled in. Call only after the command's input is validated.
+    pub(crate) fn persist(&self, scan: &Scan) -> Result<(), Error> {
+        for stored in &scan.dirty {
+            self.write(stored)?;
+        }
+        Ok(())
+    }
+
+    /// Moves the tasks in the way of `wanted` back by one. Later orders are written first so
+    /// that an interrupted run leaves a gap, not two tasks swapped halfway.
+    fn make_room(&self, scan: &Scan, id: u32, wanted: u32, now: Timestamp) -> Result<(), Error> {
+        let occupied: Vec<(u32, u32)> = scan
+            .others(id)
+            .filter(|task| !task.status.is_finished())
+            .filter_map(|task| task.order.map(|order| (task.id, order)))
+            .collect();
+        for (moved_id, moved_order) in order::shift_plan(&occupied, id, wanted) {
+            for stored in scan.tasks.iter().filter(|s| s.task.id == moved_id) {
+                let mut moved = stored.clone();
+                moved.task.order = Some(moved_order);
+                moved.task.updated = now;
+                self.write(&moved)?;
+            }
+        }
+        Ok(())
     }
 
     /// Registers a task: assigns the number, the order, and the timestamps, then writes the file.
     pub fn add(&self, new: NewTask, now: Timestamp) -> Result<StoredTask, Error> {
         let title = new.validate()?;
         let status = new.status.unwrap_or(Status::Todo);
-        let now = now.with_nanosecond(0).unwrap_or(now);
+        let now = whole_seconds(now);
 
-        let active = self.load()?.tasks;
-        let trashed = self.read_tasks(TRASH_TASKS_DIR)?.tasks;
-        let largest = active
-            .iter()
-            .chain(&trashed)
-            .map(|stored| stored.task.id)
-            .max()
-            .unwrap_or(0);
-        let id = largest + 1;
+        let scan = self.scan()?;
+        self.persist(&scan)?;
+        let id = scan.next_id;
 
         let order = if status.is_finished() {
             None
         } else {
             Some(
                 new.order
-                    .unwrap_or_else(|| order::next_order(active.iter().map(|s| &s.task))),
+                    .unwrap_or_else(|| order::next_order(scan.others(id))),
             )
         };
-        if let Some(wanted) = new.order {
-            let occupied: Vec<(u32, u32)> = active
-                .iter()
-                .filter(|stored| !stored.task.status.is_finished())
-                .filter_map(|stored| stored.task.order.map(|order| (stored.task.id, order)))
-                .collect();
-            // Later orders are written first so that an interrupted run leaves a gap, not a loss.
-            for (moved_id, moved_order) in order::shift_plan(&occupied, id, wanted) {
-                for stored in active.iter().filter(|stored| stored.task.id == moved_id) {
-                    let mut moved = stored.clone();
-                    moved.task.order = Some(moved_order);
-                    moved.task.updated = now;
-                    self.write(&moved)?;
-                }
-            }
-        }
 
         let tasks_dir = self.root.join(TASKS_DIR);
         fs::create_dir_all(&tasks_dir)?;
@@ -176,6 +383,27 @@ impl Store {
             suffix += 1;
         }
 
+        let mut links: Vec<String> = Vec::new();
+        for link in &new.links {
+            let link = validate::link(link)?;
+            if !links.contains(&link) {
+                links.push(link);
+            }
+        }
+        // Attachments are written before the task file so that the file never points nowhere.
+        let attachments = attach::copy_in(&self.root, id, &new.attach, &[])?;
+        let source_text = match &new.source_text {
+            Some(text) => {
+                let path = attach::source_path(id);
+                attach::write_source(&self.root, &path, text)?;
+                Some(path)
+            }
+            None => None,
+        };
+        if let Some(wanted) = new.order {
+            self.make_room(&scan, id, wanted, now)?;
+        }
+
         let task = Task {
             id,
             title,
@@ -183,9 +411,9 @@ impl Store {
             status,
             order,
             due: new.due,
-            links: Vec::new(),
-            attachments: Vec::new(),
-            source_text: None,
+            links,
+            attachments,
+            source_text,
             created: now,
             updated: now,
             completed: (status == Status::Done).then_some(now),
@@ -202,14 +430,125 @@ impl Store {
 
     /// Finds a task by number. Also returns the problems found while loading.
     pub fn get(&self, id: u32) -> Result<(StoredTask, Vec<Problem>), Error> {
-        let report = self.load()?;
-        let found = report.tasks.into_iter().find(|stored| stored.task.id == id);
-        found
-            .map(|stored| (stored, report.problems))
-            .ok_or(Error::TaskNotFound(id))
+        let scan = self.scan()?;
+        let found = scan
+            .tasks
+            .iter()
+            .find(|stored| stored.task.id == id)
+            .cloned()
+            .ok_or(Error::TaskNotFound(id))?;
+        self.persist(&scan)?;
+        Ok((found, scan.problems))
     }
 
-    fn write(&self, stored: &StoredTask) -> Result<bool, Error> {
+    /// Changes a task. Nothing is written when the input is invalid or changes nothing.
+    pub fn edit(&self, id: u32, edit: TaskEdit, now: Timestamp) -> Result<StoredTask, Error> {
+        let now = whole_seconds(now);
+        let scan = self.scan()?;
+        let current = scan.locate(id)?;
+
+        let title = edit.title.as_deref().map(validate::title).transpose()?;
+        if let Some(order) = edit.order {
+            validate::order(order)?;
+        }
+        let status = edit.status.unwrap_or(current.task.status);
+        if edit.order.is_some() && status.is_finished() {
+            return Err(Error::OrderOnFinished);
+        }
+        let add_links = edit
+            .add_links
+            .iter()
+            .map(|link| validate::link(link))
+            .collect::<Result<Vec<_>, _>>()?;
+        attach::check_sources(&edit.attach)?;
+        let mut detached = Vec::new();
+        for name in &edit.detach {
+            let wanted = slug::nfc(name);
+            let path = current
+                .task
+                .attachments
+                .iter()
+                .find(|path| attach::file_name(path) == wanted)
+                .ok_or_else(|| Error::AttachmentNotFound(PathBuf::from(name)))?;
+            detached.push(path.clone());
+        }
+        self.persist(&scan)?;
+
+        let mut task = current.task.clone();
+        if let Some(title) = title {
+            task.title = title;
+        }
+        if let Some(detail) = edit.detail {
+            task.detail = detail;
+        }
+        if let Some(due) = edit.due {
+            task.due = due;
+        }
+        let (order_effect, completed_effect) = transition(task.status, status);
+        task.status = status;
+        task.order = match order_effect {
+            OrderEffect::Clear => None,
+            OrderEffect::MoveToEnd => Some(
+                edit.order
+                    .unwrap_or_else(|| order::next_order(scan.others(id))),
+            ),
+            OrderEffect::Keep => edit.order.or(task.order),
+        };
+        match completed_effect {
+            CompletedEffect::Set => task.completed = Some(now),
+            CompletedEffect::Clear => task.completed = None,
+            CompletedEffect::Keep => {}
+        }
+        for link in add_links {
+            if !task.links.contains(&link) {
+                task.links.push(link);
+            }
+        }
+        let remove_links: Vec<&str> = edit.remove_links.iter().map(|link| link.trim()).collect();
+        task.links
+            .retain(|link| !remove_links.contains(&link.as_str()));
+        task.attachments.retain(|path| !detached.contains(path));
+
+        // New files are written before the task file and old files are deleted after it, so
+        // that an interrupted run leaves a stray file at worst, never a dangling reference.
+        let added = attach::copy_in(&self.root, id, &edit.attach, &task.attachments)?;
+        task.attachments.extend(added);
+        let mut source_changed = false;
+        let mut removed_source = None;
+        match edit.source_text {
+            Some(Some(text)) => {
+                let path = task
+                    .source_text
+                    .clone()
+                    .unwrap_or_else(|| attach::source_path(id));
+                source_changed = attach::write_source(&self.root, &path, &text)?;
+                task.source_text = Some(path);
+            }
+            Some(None) => removed_source = task.source_text.take(),
+            None => {}
+        }
+
+        if task == current.task && !source_changed {
+            return Ok(current.clone());
+        }
+        task.updated = now;
+        if let Some(wanted) = task.order
+            && task.order != current.task.order
+        {
+            self.make_room(&scan, id, wanted, now)?;
+        }
+        let stored = StoredTask {
+            task,
+            file: current.file.clone(),
+        };
+        self.write(&stored)?;
+        for path in detached.iter().chain(&removed_source) {
+            attach::remove(&self.root, path)?;
+        }
+        Ok(stored)
+    }
+
+    pub(crate) fn write(&self, stored: &StoredTask) -> Result<bool, Error> {
         write_if_changed(
             &self.root.join(&stored.file),
             format::serialize(&stored.task).as_bytes(),
@@ -245,3 +584,7 @@ pub fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<bool, Error> {
 #[cfg(test)]
 #[path = "store_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "edit_tests.rs"]
+mod edit_tests;

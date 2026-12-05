@@ -4,13 +4,35 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 use tooktak_core::model::format_timestamp;
-use tooktak_core::{Due, Problem, ProblemKind, StoredTask, Timestamp, query};
+use tooktak_core::{Due, Problem, ProblemKind, StoredTask, Timestamp, attach, query};
 
 /// What a successful command produced.
 pub enum Outcome {
     Added(StoredTask),
     Shown(StoredTask),
     Listed(Vec<StoredTask>),
+    Edited(StoredTask),
+    Removed(StoredTask),
+    Trashed(Vec<StoredTask>),
+    Restored(StoredTask),
+    Purged(StoredTask),
+}
+
+impl Outcome {
+    /// True when the task files and attachments are under `trash/`.
+    fn in_trash(&self) -> bool {
+        matches!(self, Outcome::Removed(_) | Outcome::Trashed(_))
+    }
+}
+
+impl Failure {
+    pub fn input(kind: &'static str, message: impl Into<String>) -> Failure {
+        Failure {
+            kind,
+            message: message.into(),
+            exit_code: 2,
+        }
+    }
 }
 
 /// A failure with its JSON identifier, message, and exit code.
@@ -30,17 +52,39 @@ impl From<tooktak_core::Error> for Failure {
     }
 }
 
-fn read_source_text(root: &Path, stored: &StoredTask) -> Option<String> {
-    let path = stored.task.source_text.as_ref()?;
-    std::fs::read_to_string(root.join(path)).ok()
+/// Where to look up a task's attachments. Paths in a trashed task file are not rewritten,
+/// so its files are found under `trash/`.
+#[derive(Clone, Copy)]
+struct Files<'a> {
+    root: &'a Path,
+    in_trash: bool,
 }
 
-fn task_json(stored: &StoredTask, root: &Path, now: Timestamp, full: bool) -> Value {
+impl Files<'_> {
+    fn locate(&self, path: &str) -> String {
+        if self.in_trash {
+            format!("trash/{path}")
+        } else {
+            path.to_string()
+        }
+    }
+
+    fn exists(&self, path: &str) -> bool {
+        attach::exists(self.root, &self.locate(path))
+    }
+
+    fn source_text(&self, stored: &StoredTask) -> Option<String> {
+        let path = stored.task.source_text.as_ref()?;
+        attach::read_source(self.root, &self.locate(path))
+    }
+}
+
+fn task_json(stored: &StoredTask, files: Files, now: Timestamp, full: bool) -> Value {
     let task = &stored.task;
     let attachments: Vec<Value> = task
         .attachments
         .iter()
-        .map(|path| json!({ "path": path, "exists": root.join(path).is_file() }))
+        .map(|path| json!({ "path": path, "exists": files.exists(path) }))
         .collect();
     let mut value = json!({
         "id": task.id,
@@ -58,7 +102,7 @@ fn task_json(stored: &StoredTask, root: &Path, now: Timestamp, full: bool) -> Va
     });
     if full {
         value["detail"] = json!(task.detail);
-        value["source_text"] = json!(read_source_text(root, stored));
+        value["source_text"] = json!(files.source_text(stored));
     }
     value
 }
@@ -97,7 +141,7 @@ fn order_text(stored: &StoredTask) -> String {
         .map_or("-".to_string(), |order| order.to_string())
 }
 
-fn show_text(stored: &StoredTask, root: &Path, now: Timestamp) -> String {
+fn show_text(stored: &StoredTask, files: Files, now: Timestamp) -> String {
     let task = &stored.task;
     let mut lines = vec![
         format!("#{} {}", task.id, task.title),
@@ -114,7 +158,7 @@ fn show_text(stored: &StoredTask, root: &Path, now: Timestamp) -> String {
         lines.push(format!("원문 링크: {link}"));
     }
     for path in &task.attachments {
-        let missing = if root.join(path).is_file() {
+        let missing = if files.exists(path) {
             ""
         } else {
             " (파일 없음)"
@@ -126,7 +170,7 @@ fn show_text(stored: &StoredTask, root: &Path, now: Timestamp) -> String {
         lines.push(String::new());
         lines.push(task.detail.trim_end().to_string());
     }
-    if let Some(source) = read_source_text(root, stored) {
+    if let Some(source) = files.source_text(stored) {
         lines.push(String::new());
         lines.push("원문 텍스트:".to_string());
         lines.push(source.trim_end().to_string());
@@ -134,9 +178,9 @@ fn show_text(stored: &StoredTask, root: &Path, now: Timestamp) -> String {
     lines.join("\n")
 }
 
-fn list_text(tasks: &[StoredTask], now: Timestamp) -> String {
+fn list_text(tasks: &[StoredTask], now: Timestamp, empty: &str) -> String {
     if tasks.is_empty() {
-        return "할 일이 없음".to_string();
+        return empty.to_string();
     }
     let mut lines = vec!["번호  순서  상태     마감일  제목".to_string()];
     for stored in tasks {
@@ -170,22 +214,37 @@ pub fn success(
     root: &Path,
     now: Timestamp,
 ) {
+    let files = Files {
+        root,
+        in_trash: outcome.in_trash(),
+    };
     if json_mode {
         let mut value = json!({ "ok": true, "problems": problems_json(problems) });
         match outcome {
-            Outcome::Added(stored) | Outcome::Shown(stored) => {
-                value["task"] = task_json(stored, root, now, true);
+            Outcome::Added(stored)
+            | Outcome::Shown(stored)
+            | Outcome::Edited(stored)
+            | Outcome::Removed(stored)
+            | Outcome::Restored(stored) => {
+                value["task"] = task_json(stored, files, now, true);
             }
-            Outcome::Listed(tasks) => {
+            // The files are gone, so only the values read before the deletion are reported.
+            Outcome::Purged(stored) => {
+                value["task"] = json!({ "id": stored.task.id, "title": stored.task.title });
+            }
+            Outcome::Listed(tasks) | Outcome::Trashed(tasks) => {
                 value["tasks"] = tasks
                     .iter()
-                    .map(|stored| task_json(stored, root, now, false))
+                    .map(|stored| task_json(stored, files, now, false))
                     .collect();
             }
         }
         println!("{value}");
         return;
     }
+    let named = |verb: &str, stored: &StoredTask| {
+        println!("{verb}: #{} {}", stored.task.id, stored.task.title);
+    };
     match outcome {
         Outcome::Added(stored) => println!(
             "등록함: #{} {} (순서 {})",
@@ -193,8 +252,13 @@ pub fn success(
             stored.task.title,
             order_text(stored)
         ),
-        Outcome::Shown(stored) => println!("{}", show_text(stored, root, now)),
-        Outcome::Listed(tasks) => println!("{}", list_text(tasks, now)),
+        Outcome::Shown(stored) => println!("{}", show_text(stored, files, now)),
+        Outcome::Listed(tasks) => println!("{}", list_text(tasks, now, "할 일이 없음")),
+        Outcome::Edited(stored) => named("수정함", stored),
+        Outcome::Removed(stored) => named("휴지통으로 옮김", stored),
+        Outcome::Trashed(tasks) => println!("{}", list_text(tasks, now, "휴지통이 비어 있음")),
+        Outcome::Restored(stored) => named("복구함", stored),
+        Outcome::Purged(stored) => named("영구 삭제함", stored),
     }
     for problem in problems {
         eprintln!("{}", problem_text(problem));

@@ -41,6 +41,18 @@ pub enum Command {
         /// 상태 (inbox, todo, doing, done, cancelled)
         #[arg(long, value_name = "상태")]
         status: Option<String>,
+        /// 원문 링크 (여러 번 지정 가능)
+        #[arg(long, value_name = "주소")]
+        link: Vec<String>,
+        /// 첨부 파일 (여러 번 지정 가능)
+        #[arg(long, value_name = "파일")]
+        attach: Vec<PathBuf>,
+        /// 원문 텍스트
+        #[arg(long, value_name = "글", conflicts_with = "source_file")]
+        source_text: Option<String>,
+        /// 원문 텍스트를 파일에서 읽음 (-는 표준 입력)
+        #[arg(long, value_name = "파일")]
+        source_file: Option<PathBuf>,
     },
     /// 할 일 목록을 조회
     List {
@@ -58,5 +70,69 @@ pub enum Command {
     Show {
         /// 번호
         id: u32,
+    },
+    /// 할 일을 수정
+    Edit {
+        /// 번호
+        id: u32,
+        /// 제목
+        #[arg(long, value_name = "글")]
+        title: Option<String>,
+        /// 상세
+        #[arg(long, value_name = "글")]
+        detail: Option<String>,
+        /// 순서
+        #[arg(long, value_name = "n")]
+        order: Option<u32>,
+        /// 마감일
+        #[arg(long, value_name = "날짜", conflicts_with = "no_due")]
+        due: Option<String>,
+        /// 마감일을 지움
+        #[arg(long)]
+        no_due: bool,
+        /// 상태 (inbox, todo, doing, done, cancelled)
+        #[arg(long, value_name = "상태")]
+        status: Option<String>,
+        /// 원문 링크 (여러 번 지정 가능)
+        #[arg(long, value_name = "주소")]
+        link: Vec<String>,
+        /// 첨부 파일 (여러 번 지정 가능)
+        #[arg(long, value_name = "파일")]
+        attach: Vec<PathBuf>,
+        /// 원문 텍스트
+        #[arg(long, value_name = "글", conflicts_with_all = ["source_file", "no_source_text"])]
+        source_text: Option<String>,
+        /// 원문 텍스트를 파일에서 읽음 (-는 표준 입력)
+        #[arg(long, value_name = "파일", conflicts_with = "no_source_text")]
+        source_file: Option<PathBuf>,
+        /// 원문 텍스트를 지움
+        #[arg(long)]
+        no_source_text: bool,
+        /// 원문 링크를 제거 (여러 번 지정 가능)
+        #[arg(long, value_name = "주소")]
+        remove_link: Vec<String>,
+        /// 첨부 파일을 제거 (파일 이름, 여러 번 지정 가능)
+        #[arg(long, value_name = "파일 이름")]
+        detach: Vec<String>,
+    },
+    /// 할 일을 휴지통으로 옮김
+    Rm {
+        /// 번호
+        id: u32,
+    },
+    /// 휴지통의 할 일 목록을 조회
+    Trash,
+    /// 휴지통의 할 일을 복구
+    Restore {
+        /// 번호
+        id: u32,
+    },
+    /// 휴지통의 할 일을 영구 삭제
+    Purge {
+        /// 번호
+        id: u32,
+        /// 확인 질문 없이 실행
+        #[arg(long)]
+        yes: bool,
     },
 }
