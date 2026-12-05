@@ -101,7 +101,7 @@ plugin/
 │   ├── register.tsx         # 진입점: 훅 등록
 │   ├── cli.ts               # tooktak 실행, JSON 해석, 연결 상태 판단
 │   ├── tools.ts             # 도구 7개의 규격과 tool.run 처리
-│   ├── pasted.ts            # 붙여 넣은 이미지 보관, 오늘 날짜를 context에 추가
+│   ├── pasted.ts            # 보낸 글과 붙여 넣은 이미지 보관, 오늘 날짜를 context에 추가
 │   ├── state.ts             # $.state 참조와 목록 다시 읽기
 │   ├── panel.tsx            # 패널 그리기와 버튼 처리
 │   ├── commands.ts          # /tooktak 명령

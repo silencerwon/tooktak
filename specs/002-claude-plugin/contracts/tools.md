@@ -14,6 +14,7 @@
 - 실패하면 도구 호출의 오류로 `{ kind, message }`를 돌려줌
   - `kind`는 기능 001의 오류 종류와 아래 표의 종류
 - 실패한 호출은 어떤 파일도 바꾸지 않음
+  - `pasted:<n>`을 넘기려고 `.tooktak-inbox/`에 쓴 임시 파일은 성공과 실패에 관계없이 지움
 
 | 플러그인의 오류 종류 | 조건 |
 |---|---|
@@ -21,6 +22,7 @@
 | `StoreUnavailable` | 지정한 저장 폴더가 없음 |
 | `CliUnavailable` | `tooktak` 실행 파일을 실행할 수 없음 |
 | `UnknownPastedImage` | `attach`의 `pasted:<n>`에 해당하는 이미지가 없음 |
+| `UnknownPrompt` | `source_text`의 `prompt:<n>`에 해당하는 글이 없음 |
 
 ## 도구
 
@@ -55,7 +57,7 @@
 | `status` | 문자열 | 없으면 `todo`, 정리하지 못한 내용은 `inbox` |
 | `links` | 문자열 목록 | 원문 링크 |
 | `attach` | 문자열 목록 | 파일의 절대 경로 또는 `pasted:<n>` |
-| `source_text` | 문자열 | 원문 텍스트, 바이트 그대로 보관됨 |
+| `source_text` | 문자열 | `prompt:<n>`이면 그 프롬프트의 글 전체, 그 밖에는 이 글을 그대로 원문 텍스트로 보관 |
 
 - 출력: `task`(등록한 할 일)
 - 한 번의 호출은 할 일 하나를 등록함
@@ -71,7 +73,7 @@
 | `add_links`, `remove_links` | 문자열 목록 | 원문 링크 추가, 제거 |
 | `attach` | 문자열 목록 | 첨부 파일 추가 |
 | `detach` | 문자열 목록 | 제거할 첨부 파일의 이름 |
-| `source_text` | 문자열 또는 `null` | `null`이면 원문 텍스트를 지움 |
+| `source_text` | 문자열 또는 `null` | `add`와 같음, `null`이면 원문 텍스트를 지움 |
 
 - 출력: `task`(수정한 할 일)
 - `id` 말고 아무것도 없으면 오류 `NothingToEdit`

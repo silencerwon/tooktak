@@ -14,6 +14,8 @@ cargo install --path crates/tooktak-cli
 ```
 
 - 검증용 저장 폴더 경로 정하기 (아직 만들지 않음)
+  - 이 환경 변수는 터미널에서 `tooktak`으로 결과를 확인할 때만 씀
+  - 플러그인은 환경 변수를 읽지 않으므로 수동 검증 1에서 같은 경로를 따로 지정함
 
 ```bash
 export TOOKTAK_STORE="$HOME/tooktak-quickstart"
@@ -68,7 +70,7 @@ tsc -p plugin
 - 기대 결과
   - Claude가 승인을 묻지 않고 등록한 뒤 번호, 제목, 마감일, 순서를 알려 줌
   - `tooktak show 1`의 마감일이 2026-12-20
-  - `attachments/0001/source.txt`의 내용이 던진 글과 한 글자도 다르지 않음
+  - `attachments/0001/source.txt`의 내용이 보낸 글 전체와 한 글자도 다르지 않음
   - 패널에 그 할 일이 5초 안에 나옴
 
 ### 3. 이미지와 링크를 던져 등록 (User Story 1)

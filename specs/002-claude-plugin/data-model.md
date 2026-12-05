@@ -68,6 +68,19 @@
 - 최근 10개만 보관하고 오래된 것부터 버림
 - `add`나 `edit` 도구가 `handle`을 지정하면 그때 파일로 씀 ([research.md](research.md) R5)
 
+## 보관한 프롬프트 글 (PastedPrompt)
+
+- 모듈의 메모리에만 두는 값, 디스크에 쓰지 않음
+
+| 항목 | 타입 | 설명 |
+|---|---|---|
+| `handle` | 문자열 | `prompt:<n>`, 세션 안에서 1부터 증가 |
+| `text` | 문자열 | 사용자가 보낸 글 전체, 고치지 않음 |
+
+- 최근 10개만 보관하고 오래된 것부터 버림
+- 슬래시 명령으로 보낸 프롬프트는 보관하지 않음
+- `add`나 `edit` 도구의 `source_text`가 `handle`이면 `text`를 원문 텍스트로 씀 ([research.md](research.md) R4)
+
 ## 도구 입력
 
 - 도구별 입력과 출력의 규격은 [contracts/tools.md](contracts/tools.md)에 있음
