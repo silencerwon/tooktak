@@ -1,0 +1,179 @@
+# Tooktak (툭탁)
+
+Tooktak은 할 일 하나를 Markdown 파일 하나로 저장하는 개인용 할 일 관리 도구입니다. 서버와 데이터베이스가 없고, 사용자가 지정한 저장 폴더의 파일이 유일한 원본입니다.
+
+현재 버전은 코어 라이브러리(`tooktak-core`)와 명령줄 도구(`tooktak`)를 제공합니다.
+
+## 설치
+
+1. Rust 1.100 이상을 설치합니다. 설치 방법은 [rustup 안내](https://rustup.rs)를 따릅니다.
+2. 저장소 루트에서 `tooktak`을 설치합니다.
+
+```bash
+cargo install --path crates/tooktak-cli
+```
+
+3. 설치한 버전을 확인합니다.
+
+```bash
+tooktak --version
+```
+
+## 저장 폴더 지정
+
+모든 명령은 저장 폴더가 필요합니다. 저장 폴더는 다음 두 방법 중 하나로 지정합니다.
+
+- 환경 변수 `TOOKTAK_STORE`에 경로를 넣습니다.
+
+```bash
+export TOOKTAK_STORE="$HOME/Documents/tooktak"
+```
+
+- 명령마다 `--store <경로>` 옵션을 붙입니다. 두 방법을 함께 쓰면 `--store`가 우선합니다.
+
+저장 폴더가 없으면 `add` 명령이 폴더를 만듭니다. 다른 명령은 저장 폴더가 없으면 실패합니다.
+
+## 사용법
+
+### 등록
+
+```bash
+tooktak add "관리비 납부"
+```
+
+```bash
+tooktak add "치과 예약" --due 2026-12-10 --detail "오전 시간으로 요청"
+```
+
+원문 링크, 원문 텍스트, 첨부 파일을 함께 보관하려면 다음 옵션을 씁니다. Tooktak은 첨부 파일을 저장 폴더 안으로 복사합니다.
+
+```bash
+tooktak add "택배 반품" --link https://example.com/return --source-text "[Web발신] 반품 접수 완료" --attach ~/Desktop/capture.png
+```
+
+### 조회
+
+```bash
+tooktak list
+```
+
+`list`는 끝나지 않은 할 일을 순서가 낮은 것부터 보여 줍니다. 조건을 붙이려면 다음 옵션을 씁니다.
+
+| 옵션 | 동작 |
+|---|---|
+| `--all` | 완료하거나 취소한 할 일까지 보여 줍니다. |
+| `--status <상태>` | 지정한 상태의 할 일만 보여 줍니다. 여러 번 지정해도 됩니다. |
+| `--due today` | 기한이 오늘까지인 할 일과 기한이 지난 할 일을 보여 줍니다. |
+| `--due week` | 기한이 이번 주 일요일까지인 할 일과 기한이 지난 할 일을 보여 줍니다. |
+| `--due overdue` | 기한이 지난 할 일만 보여 줍니다. |
+
+할 일 하나의 모든 항목은 번호로 조회합니다.
+
+```bash
+tooktak show 2
+```
+
+### 수정
+
+```bash
+tooktak edit 2 --order 1
+```
+
+```bash
+tooktak edit 1 --status done
+```
+
+- 순서는 1 이상의 정수이고, 숫자가 낮을수록 먼저 처리할 일입니다. 지정한 순서에 다른 할 일이 있으면 Tooktak은 그 할 일부터 이어진 할 일을 한 칸씩 뒤로 밉니다.
+- 상태는 `inbox`(미분류), `todo`(할 일), `doing`(진행 중), `done`(완료), `cancelled`(취소) 중 하나입니다. 한국어 이름으로 지정해도 됩니다.
+- 완료하거나 취소한 할 일은 순서가 없습니다. 다시 끝나지 않은 상태로 바꾸면 맨 뒤 순서를 받습니다.
+- 마감일을 지우려면 `--no-due`를, 첨부 파일을 빼려면 `--detach <파일 이름>`을 씁니다.
+
+전체 옵션은 `tooktak edit --help`로 확인합니다.
+
+### 삭제와 복구
+
+```bash
+tooktak rm 3
+```
+
+`rm`은 할 일과 첨부 파일을 저장 폴더의 `trash/`로 옮깁니다. 휴지통의 할 일은 다음 명령으로 확인하고 복구합니다.
+
+```bash
+tooktak trash
+```
+
+```bash
+tooktak restore 3
+```
+
+> **경고**: `purge`로 지운 할 일과 첨부 파일은 복구할 수 없습니다. 지우기 전에 `tooktak trash`로 번호와 제목을 확인하십시오.
+
+```bash
+tooktak purge 3
+```
+
+`purge`는 실행 전에 확인 질문을 합니다. 스크립트에서 실행하려면 `--yes` 옵션을 붙입니다.
+
+### 프로그램이 읽는 출력
+
+모든 명령에 `--json` 옵션을 붙이면 Tooktak은 결과를 JSON 객체 하나로 출력합니다.
+
+```bash
+tooktak list --json
+```
+
+| 종료 코드 | 뜻 |
+|---|---|
+| 0 | 성공 |
+| 1 | 실행 오류 (없는 번호, 중복된 번호, 저장 폴더 오류) |
+| 2 | 입력 오류 (잘못된 값, 빠진 인자, 확인 없는 영구 삭제) |
+
+명령과 출력의 전체 규격은 [contracts/cli.md](specs/001-task-file-store/contracts/cli.md)에 있습니다.
+
+## 저장 폴더의 구조
+
+```text
+<저장 폴더>/
+├── tasks/          할 일 파일 (할 일 하나에 .md 파일 하나)
+├── attachments/    첨부 파일과 원문 텍스트 (할 일 번호별 폴더)
+└── trash/          삭제한 할 일과 그 첨부 파일
+```
+
+할 일 파일은 YAML 프론트매터가 있는 Markdown입니다.
+
+```markdown
+---
+tooktak: 1
+id: 2
+title: 치과 예약
+status: todo
+order: 1
+due: 2026-12-10
+created: 2026-12-05T10:00:00+09:00
+updated: 2026-12-05T10:30:00+09:00
+---
+오전 시간으로 요청
+```
+
+- 할 일 파일은 텍스트 편집기로 직접 고쳐도 됩니다. Tooktak은 다음 명령을 실행할 때 고친 값을 읽습니다.
+- Tooktak은 프론트매터에서 모르는 키와 본문을 그대로 보존합니다.
+- `title`만 있는 파일을 `tasks/`에 넣으면 Tooktak이 번호, 순서, 생성 시각을 채웁니다.
+- Tooktak은 읽을 수 없는 파일을 고치지 않고, 파일 이름과 원인을 목록 아래에 보고합니다.
+
+> **주의**: 프론트매터의 YAML 주석(`#`으로 시작하는 줄)은 Tooktak이 그 할 일을 수정할 때 사라집니다. 남길 메모는 본문이나 별도의 키에 쓰십시오.
+
+파일 포맷의 전체 규격은 [contracts/file-format.md](specs/001-task-file-store/contracts/file-format.md)에 있습니다.
+
+## 개발
+
+```bash
+cargo test --workspace
+```
+
+성능 테스트(할 일 1,000개)와 강제 종료 테스트(100회)는 다음 명령으로 실행합니다.
+
+```bash
+cargo test --workspace --release -- --ignored
+```
+
+설계 문서는 `specs/001-task-file-store/`에, 프로젝트 원칙은 `.specify/memory/constitution.md`에 있습니다.

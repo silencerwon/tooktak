@@ -175,11 +175,11 @@
 
 **Purpose**: 성능, 안전성, 문서 확인
 
-- [ ] T051 [P] 할 일 1,000개에서 기본 목록 조회가 1초 안에 끝나는지 확인하는 테스트를 `crates/tooktak-core/tests/perf.rs`에 작성 (`#[ignore]`, SC-002)
-- [ ] T052 [P] 저장 도중 강제 종료를 100회 반복해도 손상된 파일이 없는지 확인하는 테스트를 `crates/tooktak-core/tests/crash.rs`에 작성 (`#[ignore]`, SC-007)
-- [ ] T053 Edge Cases 17개 중 통합 테스트가 없는 경우를 찾아 `crates/tooktak-cli/tests/cli.rs`에 추가
-- [ ] T054 [P] 설치, 저장 폴더 지정, 명령 예시를 담은 `README.md`를 저장소 루트에 작성
-- [ ] T055 `cargo fmt --check`, `cargo clippy --workspace -- -D warnings`, `cargo test --workspace`, `cargo test --workspace --release -- --ignored`를 실행해 모두 통과하는지 확인
+- [x] T051 [P] 할 일 1,000개에서 기본 목록 조회가 1초 안에 끝나는지 확인하는 테스트를 `crates/tooktak-core/tests/perf.rs`에 작성 (`#[ignore]`, SC-002)
+- [x] T052 [P] 저장 도중 강제 종료를 100회 반복해도 손상된 파일이 없는지 확인하는 테스트를 `crates/tooktak-core/tests/crash.rs`에 작성 (`#[ignore]`, SC-007)
+- [x] T053 Edge Cases 17개 중 통합 테스트가 없는 경우를 찾아 `crates/tooktak-cli/tests/cli.rs`에 추가
+- [x] T054 [P] 설치, 저장 폴더 지정, 명령 예시를 담은 `README.md`를 저장소 루트에 작성
+- [x] T055 `cargo fmt --check`, `cargo clippy --workspace -- -D warnings`, `cargo test --workspace`, `cargo test --workspace --release -- --ignored`를 실행해 모두 통과하는지 확인
 - [ ] T056 `specs/001-task-file-store/quickstart.md`의 수동 검증 1~7을 실행하고 결과를 기록
 
 ---

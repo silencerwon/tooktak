@@ -644,3 +644,149 @@ fn removed_numbers_are_not_reused() {
     env.ok(&["rm", "1"]);
     assert_eq!(env.ok(&["add", "B"])["task"]["id"], 2);
 }
+
+// ---- Edge cases (spec.md "Edge Cases") ----
+
+#[test]
+fn edge_same_title_twice_and_titles_with_special_characters() {
+    let env = Env::new();
+    env.ok(&["add", "장보기"]);
+    env.ok(&["add", "장보기"]);
+    let special = "회의: A/B 안 검토? 🎉 <최종>";
+    env.ok(&["add", special]);
+    assert_eq!(ids(&env.ok(&["list"])), [1, 2, 3]);
+    assert_eq!(env.task_files().len(), 3);
+    assert_eq!(env.ok(&["show", "3"])["task"]["title"], special);
+}
+
+#[test]
+fn edge_title_longer_than_200_characters_is_rejected() {
+    let env = Env::new();
+    let (code, value) = env.json(&["add", &"가".repeat(201)]);
+    assert_eq!(
+        (code, value["error"]["kind"].as_str()),
+        (2, Some("TitleTooLong"))
+    );
+    assert!(value["error"]["message"].as_str().unwrap().contains("200"));
+    assert_eq!(env.ok(&["add", &"가".repeat(200)])["task"]["id"], 1);
+}
+
+#[test]
+fn edge_date_only_due_ends_at_the_end_of_that_day() {
+    let env = Env::new();
+    assert_eq!(
+        env.ok(&["add", "오늘까지", "--due", "today"])["task"]["overdue"],
+        false
+    );
+    assert_eq!(
+        env.ok(&["add", "지남", "--due", "2020-01-01"])["task"]["overdue"],
+        true
+    );
+    assert_eq!(ids(&env.ok(&["list", "--due", "overdue"])), [2]);
+    assert_eq!(ids(&env.ok(&["list", "--due", "today"])), [1, 2]);
+}
+
+#[test]
+fn edge_order_beyond_the_largest_is_kept_as_given() {
+    let env = Env::new();
+    env.ok(&["add", "A"]);
+    assert_eq!(env.ok(&["add", "B", "--order", "50"])["task"]["order"], 50);
+    assert_eq!(env.ok(&["add", "C"])["task"]["order"], 51);
+    assert_eq!(env.ok(&["edit", "1", "--order", "99"])["task"]["order"], 99);
+    assert_eq!(ids(&env.ok(&["list"])), [2, 3, 1]);
+}
+
+#[test]
+fn edge_same_order_by_hand_and_after_restore() {
+    let env = Env::new();
+    for title in ["A", "B", "C"] {
+        env.ok(&["add", title]);
+    }
+    let file = env.task_files().remove(2);
+    std::fs::write(&file, text_of(&file).replace("order: 3", "order: 1")).unwrap();
+    assert_eq!(ids(&env.ok(&["list"])), [1, 3, 2]);
+
+    env.ok(&["rm", "2"]);
+    env.ok(&["edit", "3", "--order", "2"]);
+    assert_eq!(env.ok(&["restore", "2"])["task"]["order"], 2);
+    let listed = env.ok(&["list"]);
+    assert_eq!(ids(&listed), [1, 2, 3]);
+    assert_eq!(listed["problems"], serde_json::json!([]));
+}
+
+#[test]
+fn edge_finished_task_with_leftover_order_is_not_rewritten() {
+    let env = Env::new();
+    env.ok(&["add", "A"]);
+    let file = env.store.join("tasks/done.md");
+    let text = "---\ntooktak: 1\nid: 7\ntitle: 직접 완료\nstatus: done\norder: 4\n\
+                created: 2026-12-01T10:00:00+09:00\nupdated: 2026-12-01T10:00:00+09:00\n---\n";
+    std::fs::write(&file, text).unwrap();
+    assert_eq!(ids(&env.ok(&["list"])), [1]);
+    assert_eq!(ids(&env.ok(&["list", "--status", "done"])), [7]);
+    assert_eq!(env.ok(&["show", "7"])["task"]["completed"], Value::Null);
+    assert_eq!(text_of(&file), text);
+}
+
+#[cfg(unix)]
+#[test]
+fn edge_read_only_store_fails_without_damage() {
+    use std::os::unix::fs::PermissionsExt;
+    let env = Env::new();
+    env.ok(&["add", "A"]);
+    let file = env.task_files().remove(0);
+    let before = text_of(&file);
+    let tasks = env.store.join("tasks");
+    std::fs::set_permissions(&tasks, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let edited = env.json(&["edit", "1", "--title", "B"]);
+    let added = env.json(&["add", "C"]);
+    std::fs::set_permissions(&tasks, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    for (code, value) in [edited, added] {
+        assert_eq!(code, 1, "{value}");
+        assert!(!value["error"]["message"].as_str().unwrap().is_empty());
+    }
+    assert_eq!(text_of(&file), before);
+    assert_eq!(env.task_files().len(), 1);
+}
+
+#[test]
+fn edge_two_attachments_with_the_same_name_are_both_kept() {
+    let env = Env::new();
+    let first = outside_file(&env, "a.png", b"one");
+    std::fs::create_dir(env.store.parent().unwrap().join("other")).unwrap();
+    let second = outside_file(&env, "other/a.png", b"two");
+    let task = env.ok(&["add", "A", "--attach", &first, "--attach", &second])["task"].clone();
+    assert_eq!(task["attachments"][0]["path"], "attachments/0001/a.png");
+    assert_eq!(task["attachments"][1]["path"], "attachments/0001/a-2.png");
+    assert_eq!(
+        std::fs::read(env.store.join("attachments/0001/a.png")).unwrap(),
+        b"one"
+    );
+    assert_eq!(
+        std::fs::read(env.store.join("attachments/0001/a-2.png")).unwrap(),
+        b"two"
+    );
+}
+
+#[test]
+fn edge_newer_format_file_is_read_and_unknown_items_are_kept() {
+    let env = Env::new();
+    env.ok(&["add", "A"]);
+    let file = env.store.join("tasks/future.md");
+    std::fs::write(
+        &file,
+        "---\ntooktak: 2\nid: 20\ntitle: 미래 포맷\norder: 9\npriority: high\n\
+         created: 2026-12-01T10:00:00+09:00\nupdated: 2026-12-01T10:00:00+09:00\n---\n",
+    )
+    .unwrap();
+    let listed = env.ok(&["list"]);
+    assert_eq!(ids(&listed), [1, 20]);
+    assert_eq!(listed["problems"][0]["kind"], "newer_format");
+    env.ok(&["edit", "20", "--status", "doing"]);
+    let text = text_of(&file);
+    assert!(
+        text.starts_with("---\ntooktak: 2\n") && text.contains("\npriority: high\n"),
+        "{text}"
+    );
+}

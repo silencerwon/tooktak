@@ -156,3 +156,15 @@ tooktak list --json
 
 - 자동 테스트가 모두 통과함
 - 수동 검증 1~7의 기대 결과가 모두 맞음
+
+## 검증 기록
+
+- 2026-12-06, macOS (Apple Silicon), Rust 1.100.1
+- 자동 테스트
+  - `cargo test --workspace`: 126개 통과
+  - `cargo test --workspace --release -- --ignored`: 3개 통과
+    - 할 일 1,000개의 기본 목록 조회: 약 20ms (SC-002)
+    - 저장 도중 강제 종료 100회: 손상된 파일 없음 (SC-007)
+- 수동 검증
+  - 1~6: 기대 결과와 일치
+  - 7: 미실시, 사람이 직접 확인해야 하는 항목
