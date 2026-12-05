@@ -45,6 +45,9 @@ source_text: attachments/0002/source.txt
 - 첫 줄은 `---`**여야 함**(MUST)
 - 다음 `---` 줄까지가 YAML 프론트매터
 - 프론트매터의 최상위는 YAML 매핑**이어야 함**(MUST)
+- 프론트매터의 YAML 주석은 지원하지 않음
+  - Tooktak이 그 파일을 수정하면 주석이 사라짐
+  - 메모는 본문이나 별도의 키에 **쓸 것을 권장함**(SHOULD)
 - 닫는 `---` 다음 줄부터 파일 끝까지가 상세(Markdown 본문)
 - Tooktak은 본문의 바이트를 **바꿔서는 안 됨**(MUST NOT)
   - 사용자가 상세를 수정하는 명령을 실행한 경우만 예외
@@ -96,7 +99,7 @@ source_text: attachments/0002/source.txt
 
 ## 직접 수정할 때의 참고
 
-- 프론트매터의 YAML 주석은 Tooktak이 그 파일을 수정할 때 사라짐
+- 프론트매터에 쓴 YAML 주석은 보존되지 않으므로 메모는 본문이나 별도의 키에 씀
 - `id`를 직접 바꾸면 다른 파일과 번호가 겹칠 위험이 있음
-- `status`를 `done`으로 직접 바꾸면 `completed`와 `order`는 Tooktak이 다음 실행 때 맞추지 않음
+- `status`를 `done`으로 직접 바꿔도 Tooktak은 `completed`와 `order`를 스스로 고치지 않음
   - 목록에서는 `status`만 보고 끝난 할 일로 처리함
