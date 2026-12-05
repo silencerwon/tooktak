@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { TOOLS } from './tools'
@@ -24,6 +24,7 @@ const world = (
 ): World => {
   const seen: World = { runs: [], registered: [] }
 
+  mock.clock(on)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('tool.register', (_, e) => {
     seen.registered.push(e as unknown as Record<string, unknown>)

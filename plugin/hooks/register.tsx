@@ -1,7 +1,10 @@
 import type { Register } from 'claude-code'
 
 import { readConfig } from './cli'
+import { PANE, openPanel, registerCommands } from './commands'
+import { renderPanel } from './panel'
 import { clearInbox, collect, createVault } from './pasted'
+import { TICK_MS, refreshIfOpen } from './state'
 import { answer, registerTools } from './tools'
 
 export const register: Register = (on, options) => {
@@ -11,7 +14,10 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     await registerTools($)
+    await registerCommands($)
     await clearInbox($, config)
+    // 패널을 연 세션에서만 실제로 읽음. 타이머는 모듈을 다시 불러오면 새로 걸림.
+    $.clock.every(TICK_MS, () => refreshIfOpen($, config))
 
     return next(e)
   })
@@ -25,14 +31,26 @@ export const register: Register = (on, options) => {
     )
   })
 
+  on('command.run', { command: 'tooktak' }, $ => openPanel($, config))
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) =>
+    renderPanel($, e, config),
+  )
+
   // tool.run은 정확한 이름으로만 걸리므로 도구마다 이름을 그대로 적음.
   on('tool.run', { tool: 'mcp__tooktak__list' }, ($, e) =>
     answer($, config, vault, 'list', e),
   )
-  on('tool.run', { tool: 'mcp__tooktak__add' }, ($, e) =>
-    answer($, config, vault, 'add', e),
-  )
-  on('tool.run', { tool: 'mcp__tooktak__edit' }, ($, e) =>
-    answer($, config, vault, 'edit', e),
-  )
+  on('tool.run', { tool: 'mcp__tooktak__add' }, async ($, e) => {
+    const ran = await answer($, config, vault, 'add', e)
+    await refreshIfOpen($, config)
+
+    return ran
+  })
+  on('tool.run', { tool: 'mcp__tooktak__edit' }, async ($, e) => {
+    const ran = await answer($, config, vault, 'edit', e)
+    await refreshIfOpen($, config)
+
+    return ran
+  })
 }

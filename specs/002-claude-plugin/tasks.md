@@ -85,18 +85,18 @@
 
 ### Tests for User Story 2
 
-- [ ] T019 [P] [US2] 패널 목록 화면의 테스트를 `plugin/hooks/panel.test.tsx`에 작성 (명령이 돌려준 순서 그대로 표시, 한 줄의 항목, "기한 지남" 표시, 50개 표시와 "더 보기", 빈 목록 안내, `problems` 표시, 연결 상태가 `ready`가 아니면 안내만 표시)
-- [ ] T020 [P] [US2] 패널 동작의 테스트를 `plugin/hooks/panel.test.tsx`에 작성 (`contracts/panel.md`의 "동작과 명령" 표의 여섯 동작이 표의 명령을 실행, 맨 앞과 맨 뒤 할 일의 버튼 생략, 동작 뒤 목록 다시 읽기, 실패하면 목록을 다시 읽고 `PanelState.error` 표시, 대상과 이웃한 할 일의 순서가 같을 때의 "위로"와 "아래로", 패널의 어떤 동작도 모델을 호출하지 않음)
-- [ ] T021 [P] [US2] 완료 되돌리기와 주기적 갱신의 테스트를 `plugin/hooks/panel.test.tsx`에 작성 (`UndoEntry.status`와 `UndoEntry.order`로 되돌림, 30초 뒤와 다른 완료 뒤에 치움, 2초마다 다시 읽고 내용이 같으면 상태를 쓰지 않음, 상세 보기 중인 할 일이 없어지면 목록으로 돌아감)
+- [x] T019 [P] [US2] 패널 목록 화면의 테스트를 `plugin/hooks/panel.test.tsx`에 작성 (명령이 돌려준 순서 그대로 표시, 한 줄의 항목, "기한 지남" 표시, 50개 표시와 "더 보기", 빈 목록 안내, `problems` 표시, 연결 상태가 `ready`가 아니면 안내만 표시)
+- [x] T020 [P] [US2] 패널 동작의 테스트를 `plugin/hooks/panel.test.tsx`에 작성 (`contracts/panel.md`의 "동작과 명령" 표의 여섯 동작이 표의 명령을 실행, 맨 앞과 맨 뒤 할 일의 버튼 생략, 동작 뒤 목록 다시 읽기, 실패하면 목록을 다시 읽고 `PanelState.error` 표시, 대상과 이웃한 할 일의 순서가 같을 때의 "위로"와 "아래로", 패널의 어떤 동작도 모델을 호출하지 않음)
+- [x] T021 [P] [US2] 완료 되돌리기와 주기적 갱신의 테스트를 `plugin/hooks/panel.test.tsx`에 작성 (`UndoEntry.status`와 `UndoEntry.order`로 되돌림, 30초 뒤와 다른 완료 뒤에 치움, 2초마다 다시 읽고 내용이 같으면 상태를 쓰지 않음, 상세 보기 중인 할 일이 없어지면 목록으로 돌아감)
 
 ### Implementation for User Story 2
 
-- [ ] T022 [US2] 패널을 여는 `/tooktak` 명령을 `plugin/hooks/commands.ts`에 구현하고 `plugin/hooks/register.tsx`에 연결
-- [ ] T023 [US2] 패널의 목록 화면과 연결 상태 안내를 `plugin/hooks/panel.tsx`에 구현 (`research.md` R6, R13)
-- [ ] T024 [US2] 완료, 위로, 아래로, 맨 앞으로 버튼의 처리와 완료 되돌리기를 `plugin/hooks/panel.tsx`에 구현 (`research.md` R7, R9)
-- [ ] T025 [US2] 2초 주기의 목록 다시 읽기를 `plugin/hooks/state.ts`에 구현하고, 도구 호출이 끝나면 바로 다시 읽도록 `plugin/hooks/tools.ts`에 연결
-- [ ] T026 [US2] 상세 보기 화면(원문 링크, `file:` 주소의 첨부 파일 링크, "(파일 없음)" 표시, 원문 텍스트, 대화에서 수정하라는 안내)을 `plugin/hooks/panel.tsx`에 구현 (`research.md` R8)
-- [ ] T027 [US2] `claude plugin test plugin`으로 T019~T021의 테스트가 통과하는지 확인하고 `quickstart.md`의 수동 검증 4를 실행
+- [x] T022 [US2] 패널을 여는 `/tooktak` 명령을 `plugin/hooks/commands.ts`에 구현하고 `plugin/hooks/register.tsx`에 연결
+- [x] T023 [US2] 패널의 목록 화면과 연결 상태 안내를 `plugin/hooks/panel.tsx`에 구현 (`research.md` R6, R13)
+- [x] T024 [US2] 완료, 위로, 아래로, 맨 앞으로 버튼의 처리와 완료 되돌리기를 `plugin/hooks/panel.tsx`에 구현 (`research.md` R7, R9)
+- [x] T025 [US2] 2초 주기의 목록 다시 읽기를 `plugin/hooks/state.ts`에 구현하고, 도구 호출이 끝나면 바로 다시 읽도록 `plugin/hooks/tools.ts`에 연결
+- [x] T026 [US2] 상세 보기 화면(원문 링크, 첨부 파일의 "열기" 버튼, "(파일 없음)" 표시, 원문 텍스트, 대화에서 수정하라는 안내)을 `plugin/hooks/panel.tsx`에 구현 (`research.md` R8)
+- [ ] T027 [US2] `claude plugin test plugin`으로 T019~T021의 테스트가 통과하는지 확인하고 `quickstart.md`의 수동 검증 4를 실행 (자동 테스트는 통과함, 수동 검증 4는 패널을 화면에서 봐야 하므로 사용자가 실행)
 
 **Checkpoint**: 던져서 등록한 할 일을 패널에서 보고 처리하는 상태
 

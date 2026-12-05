@@ -1,13 +1,22 @@
-import { atom, update } from 'claude-code'
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { PanelState, Problem, TaskSummary } from '../types'
+import type {
+  PanelState,
+  Problem,
+  TaskDetail,
+  TaskSummary,
+  UndoEntry,
+} from '../types'
 import { connectionOf, run } from './cli'
 import type { Config } from './cli'
 
 export const PAGE = 50
+export const TICK_MS = 2000
+const UNDO_MS = 30_000
 
 export const EMPTY: PanelState = {
+  isOpen: false,
   connection: 'not_set',
   tasks: [],
   problems: [],
@@ -19,34 +28,215 @@ export const EMPTY: PanelState = {
 
 // 항목의 모양을 바꾸면 이 꼬리표도 바꿈: 다시 불러올 때 이전 값을 버리게 함.
 export const panel = atom({ plugin: 'tooktak', key: 'panel' } as const, EMPTY, {
-  shape: 'panel-1',
+  shape: 'panel-2',
 })
+
+/** 패널 상태를 읽음. 그리는 동안 읽으면 값이 바뀔 때 패널이 다시 그려짐. */
+export async function readPanel($: EngineInterface): Promise<PanelState> {
+  return read($, panel)
+}
 
 const list = <T>(value: unknown): T[] =>
   Array.isArray(value) ? (value as T[]) : []
 
-/** `tooktak list --json`을 다시 읽어 패널 상태의 목록과 연결 상태를 바꿈. */
+/** 다시 읽기가 바꾸는 항목. 내용이 같으면 상태를 쓰지 않으려고 따로 묶음. */
+type Read = Pick<
+  PanelState,
+  'connection' | 'tasks' | 'problems' | 'selected' | 'lastDone'
+>
+
+const pick = (state: PanelState): Read => ({
+  connection: state.connection,
+  tasks: state.tasks,
+  problems: state.problems,
+  selected: state.selected,
+  lastDone: state.lastDone,
+})
+
+/**
+ * `tooktak list --json`을 다시 읽어 패널 상태를 실제와 맞춤.
+ * 상세 보기 중이면 그 할 일도 다시 읽고, 없어졌으면 목록으로 돌아감.
+ * 내용이 달라졌거나 `patch`가 있을 때만 상태를 씀.
+ */
 export async function refresh(
   $: EngineInterface,
   config: Config,
+  patch: Partial<PanelState> = {},
 ): Promise<void> {
+  const before = { ...(await read($, panel)), ...patch }
   const out = await run($, config, ['list'])
+  const now = await $.clock.now()
 
-  await update($, panel, (old): PanelState =>
-    out.ok
-      ? {
-          ...old,
-          connection: 'ready',
-          tasks: list<TaskSummary>(out.data.tasks),
-          problems: list<Problem>(out.data.problems),
-          error: null,
-        }
-      : {
-          ...old,
-          connection: connectionOf(out),
-          tasks: [],
-          problems: [],
-          error: out.error.message,
-        },
+  let selected = before.selected
+  if (out.ok && selected !== null) {
+    const shown = await run($, config, ['show', String(selected.id)])
+    selected = shown.ok
+      ? ((shown.data.task as TaskDetail | undefined) ?? null)
+      : null
+  }
+
+  const after: Read = {
+    connection: connectionOf(out),
+    // 연결과 무관한 실패면 이전 목록을 그대로 둠.
+    tasks: out.ok
+      ? list<TaskSummary>(out.data.tasks)
+      : connectionOf(out) === 'ready'
+        ? before.tasks
+        : [],
+    problems: out.ok ? list<Problem>(out.data.problems) : [],
+    selected: out.ok ? selected : null,
+    lastDone:
+      before.lastDone !== null && now >= before.lastDone.expiresAt
+        ? null
+        : before.lastDone,
+  }
+  const hasPatch = Object.keys(patch).length > 0
+  if (!hasPatch && JSON.stringify(after) === JSON.stringify(pick(before))) {
+    return
+  }
+
+  await update($, panel, (old): PanelState => ({ ...old, ...patch, ...after }))
+}
+
+/** 패널을 연 적이 있을 때만 다시 읽음: 열지 않은 세션에서는 명령을 실행하지 않음. */
+export async function refreshIfOpen(
+  $: EngineInterface,
+  config: Config,
+): Promise<void> {
+  if ((await read($, panel)).isOpen) await refresh($, config)
+}
+
+/** 패널을 여는 순간의 상태를 만듦. */
+export async function markOpen(
+  $: EngineInterface,
+  config: Config,
+): Promise<void> {
+  await refresh($, config, { isOpen: true, selected: null, error: null })
+}
+
+/** 명령 하나를 실행하고 목록을 다시 읽음. 실패하면 원인을 상태에 남김. */
+async function act(
+  $: EngineInterface,
+  config: Config,
+  args: readonly string[],
+  onOk: Partial<PanelState> = {},
+): Promise<void> {
+  const out = await run($, config, args)
+
+  await refresh(
+    $,
+    config,
+    out.ok ? { ...onOk, error: null } : { error: out.error.message },
   )
+}
+
+export async function complete(
+  $: EngineInterface,
+  config: Config,
+  task: TaskSummary,
+): Promise<void> {
+  const now = await $.clock.now()
+  const entry: UndoEntry | null =
+    task.order === null
+      ? null
+      : {
+          id: task.id,
+          title: task.title,
+          status: task.status,
+          order: task.order,
+          expiresAt: now + UNDO_MS,
+        }
+
+  await act($, config, ['edit', String(task.id), '--status=done'], {
+    lastDone: entry,
+  })
+}
+
+export async function undo(
+  $: EngineInterface,
+  config: Config,
+  entry: UndoEntry,
+): Promise<void> {
+  await act(
+    $,
+    config,
+    [
+      'edit',
+      String(entry.id),
+      `--status=${entry.status}`,
+      `--order=${entry.order}`,
+    ],
+    { lastDone: null },
+  )
+}
+
+/** 할 일의 순서를 `order`로 지정함. 밀어내는 규칙은 코어에 있음. */
+export async function reorder(
+  $: EngineInterface,
+  config: Config,
+  id: number,
+  order: number,
+): Promise<void> {
+  await act($, config, ['edit', String(id), `--order=${order}`])
+}
+
+export async function select(
+  $: EngineInterface,
+  config: Config,
+  id: number,
+): Promise<void> {
+  const out = await run($, config, ['show', String(id)])
+  const task = out.ok ? (out.data.task as TaskDetail | undefined) : undefined
+
+  if (task === undefined) {
+    await refresh($, config, {
+      error: out.ok ? '할 일을 읽을 수 없음' : out.error.message,
+    })
+
+    return
+  }
+  await update($, panel, (old): PanelState => ({
+    ...old,
+    selected: task,
+    error: null,
+  }))
+}
+
+export async function back($: EngineInterface): Promise<void> {
+  await update($, panel, (old): PanelState => ({ ...old, selected: null }))
+}
+
+export async function more($: EngineInterface): Promise<void> {
+  await update($, panel, (old): PanelState => ({
+    ...old,
+    shown: old.shown + PAGE,
+  }))
+}
+
+/**
+ * 첨부 파일을 운영체제의 기본 앱으로 엶.
+ * 데스크톱 화면의 Link는 `file:` 주소를 받지 않으므로 명령으로 엶.
+ */
+export async function openFile(
+  $: EngineInterface,
+  config: Config,
+  path: string,
+): Promise<void> {
+  const file = `${config.store.replace(/\/+$/, '')}/${path}`
+  let failure = '파일을 여는 명령(open, xdg-open)을 실행할 수 없음'
+  for (const opener of ['open', 'xdg-open']) {
+    try {
+      const ran = await $.process.run([opener, file])
+      if (ran.exitCode === 0) {
+        await update($, panel, (old): PanelState => ({ ...old, error: null }))
+
+        return
+      }
+      failure = `파일을 열 수 없음: ${ran.stderr.trim() || path}`
+      break
+    } catch {
+      // 이 운영체제에 없는 명령이면 다음 명령을 시도함.
+    }
+  }
+  await update($, panel, (old): PanelState => ({ ...old, error: failure }))
 }

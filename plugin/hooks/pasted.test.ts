@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import {
@@ -340,6 +340,7 @@ test('clearInbox: .tooktak-inbox에 남은 파일을 지움', async () => {
 const engine = (on: On) => {
   const seen: { submitted: (readonly string[] | undefined)[] } = { submitted: [] }
 
+  mock.clock(on)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('tool.register', (_, e) => ({ value: { tool: `mcp__tooktak__${e.name}` } }))
   on('prompt.submit', (_, e) => {

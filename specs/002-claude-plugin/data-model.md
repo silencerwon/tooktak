@@ -31,6 +31,7 @@
 
 | 항목 | 타입 | 설명 |
 |---|---|---|
+| `isOpen` | 불리언 | `/tooktak`으로 패널을 연 적이 있는지, 열기 전에는 주기적으로 읽지 않음 |
 | `connection` | Connection | 연결 상태 |
 | `tasks` | TaskSummary 목록 | `tooktak list --json`의 `tasks` 그대로 |
 | `problems` | Problem 목록 | `tooktak list --json`의 `problems` 그대로 |
@@ -48,6 +49,7 @@
 | 항목 | 타입 | 설명 |
 |---|---|---|
 | `id` | 정수 | 완료한 할 일의 번호 |
+| `title` | 문자열 | 완료한 할 일의 제목, "완료함" 줄에 보여 줌 |
 | `status` | 상태 | 완료하기 전의 상태 |
 | `order` | 정수 | 완료하기 전의 순서 |
 | `expiresAt` | 시각 | 완료한 시각 + 30초 |

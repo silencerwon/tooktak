@@ -33,12 +33,15 @@ export type Problem = { kind: string; file: string; message: string }
 /** 방금 완료한 할 일을 되돌리는 데 필요한 값. */
 export type UndoEntry = {
   id: number
+  title: string
   status: Status
   order: number
   expiresAt: number
 }
 
 export type PanelState = {
+  /** `/tooktak`으로 패널을 연 적이 있는지. 열기 전에는 주기적으로 읽지 않음. */
+  isOpen: boolean
   connection: Connection
   tasks: TaskSummary[]
   problems: Problem[]
