@@ -29,6 +29,17 @@ const STATUS = {
 const STRINGS = { type: 'array', items: { type: 'string' } }
 const SOURCE_TEXT =
   '원문 텍스트. 대화에 주어진 "prompt:<n>"을 넣으면 그 프롬프트의 글 전체를 고치지 않고 보관함. 그 밖의 글은 넣은 그대로 보관함'
+const SEARCH =
+  '제목에 이 글이 들어 있는 할 일만. 대소문자는 구분하지 않음. 사용자가 제목의 일부로 할 일을 가리키면 이 입력으로 찾음. 결과가 둘 이상이면 아무것도 바꾸지 않고 후보마다 실제 번호(id)와 제목을 보여 주며 어느 것인지 물음'
+const NO_PURGE =
+  '영구 삭제와 휴지통 비우기는 도구로 제공하지 않음. 요청받으면 실행하지 않고 터미널에서 `tooktak purge <번호>`를 실행하는 방법을 안내함'
+const ID = { type: 'integer', minimum: 1, description: '할 일의 번호' }
+const ID_ONLY = {
+  type: 'object',
+  properties: { id: ID },
+  required: ['id'],
+  additionalProperties: false,
+}
 const ATTACH = '첨부할 파일의 절대 경로 또는 대화에 주어진 "pasted:<n>"'
 
 export const TOOLS: readonly Spec[] = [
@@ -48,6 +59,7 @@ export const TOOLS: readonly Spec[] = [
           description: '마감 기한으로 거름',
         },
         all: { type: 'boolean', description: '끝난 할 일까지 포함' },
+        search: { type: 'string', description: SEARCH },
       },
       additionalProperties: false,
     },
@@ -90,7 +102,7 @@ export const TOOLS: readonly Spec[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        id: { type: 'integer', minimum: 1, description: '할 일의 번호' },
+        id: ID,
         title: { type: 'string', description: '제목, 1~200자' },
         detail: { type: 'string', description: '상세' },
         order: { type: 'integer', minimum: 1, description: '순서' },
@@ -109,6 +121,34 @@ export const TOOLS: readonly Spec[] = [
         },
       },
       required: ['id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'show',
+    description:
+      'Tooktak 저장 폴더의 할 일 하나의 모든 항목(상세, 원문 링크, 첨부 파일, 원문 텍스트)을 읽음',
+    isReadOnly: true,
+    inputSchema: ID_ONLY,
+  },
+  {
+    name: 'remove',
+    description:
+      `Tooktak 저장 폴더의 할 일 하나와 그 첨부 파일을 휴지통으로 옮김. 옮긴 뒤에는 "<번호>번 되살려 줘"라고 말하면 복구된다고 알려 줌. ${NO_PURGE}`,
+    inputSchema: ID_ONLY,
+  },
+  {
+    name: 'restore',
+    description: '휴지통의 할 일 하나를 삭제하기 전 그대로 복구함',
+    inputSchema: ID_ONLY,
+  },
+  {
+    name: 'trash',
+    description: `Tooktak 휴지통에 있는 할 일 목록을 읽음. ${NO_PURGE}`,
+    isReadOnly: true,
+    inputSchema: {
+      type: 'object',
+      properties: { search: { type: 'string', description: SEARCH } },
       additionalProperties: false,
     },
   },
@@ -175,7 +215,24 @@ const listPlan = (input: Input): Plan => ({
     ...opts('status', strs(input, 'status')),
     ...opt('due', str(input, 'due')),
     ...(input.all === true ? ['--all'] : []),
+    ...opt('search', str(input, 'search')),
   ],
+  attach: [],
+  tail: [],
+})
+
+/** 번호 하나만 받는 명령. */
+const idPlan =
+  (command: string) =>
+  (input: Input): Plan => {
+    const id = int(input, 'id')
+    if (id === undefined) throw new InputError('id가 필요함')
+
+    return { args: [command, String(id)], attach: [], tail: [] }
+  }
+
+const trashPlan = (input: Input): Plan => ({
+  args: ['trash', ...opt('search', str(input, 'search'))],
   attach: [],
   tail: [],
 })
@@ -232,6 +289,10 @@ const PLANS: Readonly<Record<string, (input: Input) => Plan>> = {
   list: listPlan,
   add: addPlan,
   edit: editPlan,
+  show: idPlan('show'),
+  remove: idPlan('rm'),
+  restore: idPlan('restore'),
+  trash: trashPlan,
 }
 
 export type Answer = { result: Record<string, unknown> } | { deny: string }

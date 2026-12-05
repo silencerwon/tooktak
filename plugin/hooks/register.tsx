@@ -56,4 +56,22 @@ export const register: Register = (on, options) => {
 
     return ran
   })
+  on('tool.run', { tool: 'mcp__tooktak__show' }, ($, e) =>
+    answer($, config, vault, 'show', e),
+  )
+  on('tool.run', { tool: 'mcp__tooktak__trash' }, ($, e) =>
+    answer($, config, vault, 'trash', e),
+  )
+  on('tool.run', { tool: 'mcp__tooktak__remove' }, async ($, e) => {
+    const ran = await answer($, config, vault, 'remove', e)
+    await refreshIfOpen($, config)
+
+    return ran
+  })
+  on('tool.run', { tool: 'mcp__tooktak__restore' }, async ($, e) => {
+    const ran = await answer($, config, vault, 'restore', e)
+    await refreshIfOpen($, config)
+
+    return ran
+  })
 }

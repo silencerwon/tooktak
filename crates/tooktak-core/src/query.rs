@@ -3,6 +3,7 @@
 use std::cmp::Ordering;
 
 use chrono::{Datelike, Duration};
+use unicode_normalization::UnicodeNormalization;
 
 use crate::Timestamp;
 use crate::model::{Status, Task, end_of_day};
@@ -20,6 +21,24 @@ pub struct Filter {
     pub statuses: Vec<Status>,
     pub due: Option<DueFilter>,
     pub all: bool,
+    /// Keeps only tasks whose title contains this text. See [`title_matcher`].
+    pub search: Option<String>,
+}
+
+/// Text folded for title search: NFC, then lowercase.
+fn folded(text: &str) -> String {
+    text.nfc().collect::<String>().to_lowercase()
+}
+
+/// Returns a test for "the title contains `search`", ignoring case and Unicode normalization
+/// form. A missing or blank search matches every title.
+pub fn title_matcher(search: Option<&str>) -> impl Fn(&str) -> bool {
+    let needle = search.map(str::trim).map(folded).filter(|n| !n.is_empty());
+    move |title| {
+        needle
+            .as_deref()
+            .is_none_or(|needle| folded(title).contains(needle))
+    }
 }
 
 /// True when an unfinished task is past its deadline.
@@ -40,8 +59,11 @@ pub fn select<'a>(tasks: &'a [StoredTask], filter: &Filter, now: Timestamp) -> V
     let days_to_sunday = 6 - i64::from(now.weekday().num_days_from_monday());
     let week_end = today_end + Duration::days(days_to_sunday);
 
+    let matches = title_matcher(filter.search.as_deref());
+
     let mut selected: Vec<&StoredTask> = tasks
         .iter()
+        .filter(|stored| matches(&stored.task.title))
         .filter(|stored| {
             let task = &stored.task;
             if filter.statuses.is_empty() {

@@ -610,6 +610,42 @@ fn us5_s1_s2_remove_and_restore() {
 }
 
 #[test]
+fn list_search_selects_tasks_by_part_of_the_title() {
+    let env = Env::new();
+    env.ok(&["add", "관리비 납부"]);
+    env.ok(&["add", "Review PR"]);
+    env.ok(&["add", "12월 관리비 정산", "--status", "done"]);
+
+    assert_eq!(ids(&env.ok(&["list", "--search", "관리비"])), [1]);
+    assert_eq!(
+        ids(&env.ok(&["list", "--all", "--search", "관리비"])),
+        [1, 3]
+    );
+    assert_eq!(ids(&env.ok(&["list", "--search", "review"])), [2]);
+    assert_eq!(
+        ids(&env.ok(&["list", "--search", "없는 말"])),
+        Vec::<u64>::new()
+    );
+    assert_eq!(ids(&env.ok(&["list", "--search", ""])), [1, 2]);
+}
+
+#[test]
+fn trash_search_selects_removed_tasks_by_part_of_the_title() {
+    let env = Env::new();
+    env.ok(&["add", "관리비 납부"]);
+    env.ok(&["add", "치과 예약"]);
+    env.ok(&["add", "Dentist call"]);
+    env.ok(&["rm", "1"]);
+    env.ok(&["rm", "2"]);
+    env.ok(&["rm", "3"]);
+
+    assert_eq!(ids(&env.ok(&["trash", "--search", "치과"])), [2]);
+    assert_eq!(ids(&env.ok(&["trash", "--search", "DENTIST"])), [3]);
+    assert_eq!(ids(&env.ok(&["trash", "--search", ""])).len(), 3);
+    assert_eq!(ids(&env.ok(&["trash"])).len(), 3);
+}
+
+#[test]
 fn us5_s3_purge_needs_confirmation_and_cannot_be_undone() {
     let env = Env::new();
     let capture = outside_file(&env, "receipt.jpg", b"img");

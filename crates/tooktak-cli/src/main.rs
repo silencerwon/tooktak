@@ -122,7 +122,12 @@ fn run(cli: Cli, now: Timestamp) -> Result<Done, Failure> {
                 root,
             })
         }
-        Command::List { status, due, all } => {
+        Command::List {
+            status,
+            due,
+            all,
+            search,
+        } => {
             let filter = Filter {
                 statuses: status
                     .iter()
@@ -130,6 +135,7 @@ fn run(cli: Cli, now: Timestamp) -> Result<Done, Failure> {
                     .collect::<Result<Vec<_>, _>>()?,
                 due: due.as_deref().map(validate::due_filter).transpose()?,
                 all,
+                search,
             };
             let report = Store::open(&root)?.load()?;
             let tasks = query::select(&report.tasks, &filter, now)
@@ -211,10 +217,16 @@ fn run(cli: Cli, now: Timestamp) -> Result<Done, Failure> {
                 root,
             })
         }
-        Command::Trash => {
+        Command::Trash { search } => {
             let report = Store::open(&root)?.trashed()?;
+            let matches = query::title_matcher(search.as_deref());
+            let tasks = report
+                .tasks
+                .into_iter()
+                .filter(|stored| matches(&stored.task.title))
+                .collect();
             Ok(Done {
-                outcome: Outcome::Trashed(report.tasks),
+                outcome: Outcome::Trashed(tasks),
                 problems: report.problems,
                 root,
             })

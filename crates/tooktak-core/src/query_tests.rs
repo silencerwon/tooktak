@@ -113,3 +113,86 @@ fn finished_tasks_are_never_overdue() {
     assert!(!is_overdue(&today.task, now()));
     let _ = NaiveDate::from_ymd_opt(2026, 12, 5);
 }
+
+fn titled(id: u32, title: &str, status: Status, due: Option<&str>) -> StoredTask {
+    let mut task = stored(id, status, None, due);
+    task.task.title = title.to_string();
+    task
+}
+
+fn search(text: &str) -> Filter {
+    Filter {
+        search: Some(text.to_string()),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn search_matches_part_of_the_title() {
+    let tasks = [
+        titled(1, "관리비 납부", Status::Todo, None),
+        titled(2, "치과 예약", Status::Todo, None),
+        titled(3, "12월 관리비 정산", Status::Todo, None),
+    ];
+    assert_eq!(ids(select(&tasks, &search("관리비"), now())), [3, 1]);
+    assert_eq!(
+        ids(select(&tasks, &search("세금"), now())),
+        Vec::<u32>::new()
+    );
+}
+
+#[test]
+fn search_ignores_case() {
+    let tasks = [
+        titled(1, "Review PR for Tooktak", Status::Todo, None),
+        titled(2, "장보기", Status::Todo, None),
+    ];
+    assert_eq!(ids(select(&tasks, &search("tooktak"), now())), [1]);
+    assert_eq!(ids(select(&tasks, &search("REVIEW pr"), now())), [1]);
+}
+
+#[test]
+fn search_treats_nfc_and_nfd_as_the_same() {
+    // "관리비" composed (NFC) and decomposed (NFD).
+    let nfc = "\u{AD00}\u{B9AC}\u{BE44}";
+    let nfd = "\u{1100}\u{116A}\u{11AB}\u{1105}\u{1175}\u{1107}\u{1175}";
+    let tasks = [
+        titled(1, &format!("{nfc} 납부"), Status::Todo, None),
+        titled(2, &format!("{nfd} 정산"), Status::Todo, None),
+    ];
+    assert_eq!(ids(select(&tasks, &search(nfc), now())), [2, 1]);
+    assert_eq!(ids(select(&tasks, &search(nfd), now())), [2, 1]);
+}
+
+#[test]
+fn empty_search_is_no_condition() {
+    let tasks = [
+        titled(1, "A", Status::Todo, None),
+        titled(2, "B", Status::Todo, None),
+    ];
+    assert_eq!(ids(select(&tasks, &search(""), now())), [2, 1]);
+    assert_eq!(ids(select(&tasks, &search("  "), now())), [2, 1]);
+}
+
+#[test]
+fn search_combines_with_status_and_due() {
+    let tasks = [
+        titled(1, "관리비 납부", Status::Todo, Some("2026-12-05")),
+        titled(2, "관리비 정산", Status::Done, Some("2026-12-05")),
+        titled(3, "관리비 문의", Status::Todo, Some("2026-12-20")),
+        titled(4, "치과 예약", Status::Todo, Some("2026-12-05")),
+    ];
+    let filter = Filter {
+        search: Some("관리비".to_string()),
+        due: Some(DueFilter::Today),
+        ..Default::default()
+    };
+    assert_eq!(ids(select(&tasks, &filter, now())), [1]);
+
+    let filter = Filter {
+        search: Some("관리비".to_string()),
+        statuses: vec![Status::Done],
+        ..Default::default()
+    };
+    assert_eq!(ids(select(&tasks, &filter, now())), [2]);
+}

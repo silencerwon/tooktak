@@ -71,22 +71,32 @@ const data = (ran: { result?: unknown }): unknown =>
 const failure = (ran: { deny?: string }): unknown =>
   ran.deny === undefined ? undefined : JSON.parse(ran.deny)
 
-test('세션을 시작하면 list, add, edit 도구를 등록함', READY, async ($, on) => {
+test('세션을 시작하면 일곱 도구를 등록하고 영구 삭제 도구는 등록하지 않음', READY, async ($, on) => {
   const seen = world(on)
 
   await $.session.start(START)
 
   const byName = Object.fromEntries(seen.registered.map(t => [t.name, t]))
-  expect(Object.keys(byName).sort()).toEqual(['add', 'edit', 'list'])
+  expect(Object.keys(byName).sort()).toEqual([
+    'add',
+    'edit',
+    'list',
+    'remove',
+    'restore',
+    'show',
+    'trash',
+  ])
+  expect(Object.keys(byName)).not.toContain('purge')
   expect(byName.list?.isDeferred).toBe(false)
   expect(byName.add?.isDeferred).toBe(false)
 })
 
 // 설치된 엔진 버전에 따라 등록 이벤트에 `isReadOnly`가 실리지 않으므로 규격에서 확인함.
-test('list만 읽기 전용으로 선언함', () => {
+test('list, show, trash만 읽기 전용으로 선언함', () => {
   const readOnly = TOOLS.filter(spec => spec.isReadOnly === true)
 
-  expect(readOnly.map(spec => spec.name)).toEqual(['list'])
+  expect(readOnly.map(spec => spec.name).sort()).toEqual(['list', 'show', 'trash'])
+  expect(TOOLS.map(spec => spec.name)).not.toContain('purge')
 })
 
 test('list: 입력이 없으면 기본 목록을 읽음', READY, async ($, on) => {
@@ -304,6 +314,85 @@ test('edit: source_text 글은 표준 입력으로 넘김', READY, async ($, on)
   expect(seen.runs).toEqual([
     { argv: [...BASE, 'edit', '3', '--source-file=-'], stdin: '원문 그대로' },
   ])
+})
+
+test('list: search를 --search 한 덩어리로 넘김', READY, async ($, on) => {
+  const seen = world(on, { stdout: '{"ok":true,"tasks":[],"problems":[]}' })
+
+  await $.tool.run({
+    tool: 'mcp__tooktak__list',
+    tool_use_id: 't',
+    search: '-관리비 납부',
+    all: true,
+  })
+
+  expect(seen.runs[0]?.argv).toEqual([
+    ...BASE,
+    'list',
+    '--all',
+    '--search=-관리비 납부',
+  ])
+})
+
+test('show: 번호로 show를 실행하고 task를 돌려줌', READY, async ($, on) => {
+  const seen = world(on, {
+    stdout:
+      '{"ok":true,"task":{"id":3,"title":"정산","detail":"상세","source_text":"원문"},"problems":[]}',
+  })
+
+  const ran = await $.tool.run({ tool: 'mcp__tooktak__show', tool_use_id: 't', id: 3 })
+
+  expect(seen.runs).toEqual([{ argv: [...BASE, 'show', '3'] }])
+  expect(data(ran)).toEqual({
+    task: { id: 3, title: '정산', detail: '상세', source_text: '원문' },
+    problems: [],
+  })
+})
+
+test('remove: rm을 실행함', READY, async ($, on) => {
+  const seen = world(on)
+
+  const ran = await $.tool.run({ tool: 'mcp__tooktak__remove', tool_use_id: 't', id: 1 })
+
+  expect(seen.runs).toEqual([{ argv: [...BASE, 'rm', '1'] }])
+  expect(data(ran)).toEqual({ task: { id: 1, title: '우유' } })
+})
+
+test('restore: restore를 실행함', READY, async ($, on) => {
+  const seen = world(on)
+
+  await $.tool.run({ tool: 'mcp__tooktak__restore', tool_use_id: 't', id: 1 })
+
+  expect(seen.runs).toEqual([{ argv: [...BASE, 'restore', '1'] }])
+})
+
+test('trash: 입력이 없으면 trash를, search가 있으면 --search를 붙여 실행함', READY, async ($, on) => {
+  const seen = world(on, { stdout: '{"ok":true,"tasks":[],"problems":[]}' })
+
+  await $.tool.run({ tool: 'mcp__tooktak__trash', tool_use_id: 't' })
+  await $.tool.run({ tool: 'mcp__tooktak__trash', tool_use_id: 't', search: '치과' })
+
+  expect(seen.runs.map(ran => ran.argv)).toEqual([
+    [...BASE, 'trash'],
+    [...BASE, 'trash', '--search=치과'],
+  ])
+})
+
+test('show, remove, restore: 번호가 없거나 정수가 아니면 명령을 실행하지 않음', READY, async ($, on) => {
+  const seen = world(on)
+
+  for (const tool of ['show', 'remove', 'restore'] as const) {
+    const none = await $.tool.run({ tool: `mcp__tooktak__${tool}`, tool_use_id: 't' })
+    const text = await $.tool.run({
+      tool: `mcp__tooktak__${tool}`,
+      tool_use_id: 't',
+      id: '1 --yes',
+    })
+
+    expect((failure(none) as { kind: string }).kind).toBe('InvalidInput')
+    expect((failure(text) as { kind: string }).kind).toBe('InvalidInput')
+  }
+  expect(seen.runs).toEqual([])
 })
 
 test('명령이 실패하면 kind와 message를 오류로 돌려줌', READY, async ($, on) => {

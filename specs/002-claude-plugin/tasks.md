@@ -134,17 +134,17 @@
 
 ### Tests for User Story 3
 
-- [ ] T034 [P] [US3] 제목으로 찾기의 단위 테스트를 `crates/tooktak-core/src/query_tests.rs`에 작성 (`data-model.md`의 "코어에 추가하는 것" 표의 `Filter.search`: 제목의 일부와 일치, 대소문자 무시, NFC와 NFD가 같은 결과, 빈 글은 조건 없음, 상태와 마감 기한 조건과 함께 쓰면 모두 만족하는 것만)
-- [ ] T035 [P] [US3] `list --search`와 `trash --search`의 통합 테스트를 `crates/tooktak-cli/tests/cli.rs`에 작성
-- [ ] T036 [P] [US3] `show`, `remove`, `restore`, `trash` 도구와 `list`의 `search` 입력의 테스트를 `plugin/hooks/tools.test.ts`에 추가 (`contracts/tools.md`의 표대로 명령 인자로 바꿈, `show`와 `trash`는 읽기 전용, `purge`에 해당하는 도구가 등록되지 않음)
+- [x] T034 [P] [US3] 제목으로 찾기의 단위 테스트를 `crates/tooktak-core/src/query_tests.rs`에 작성 (`data-model.md`의 "코어에 추가하는 것" 표의 `Filter.search`: 제목의 일부와 일치, 대소문자 무시, NFC와 NFD가 같은 결과, 빈 글은 조건 없음, 상태와 마감 기한 조건과 함께 쓰면 모두 만족하는 것만)
+- [x] T035 [P] [US3] `list --search`와 `trash --search`의 통합 테스트를 `crates/tooktak-cli/tests/cli.rs`에 작성
+- [x] T036 [P] [US3] `show`, `remove`, `restore`, `trash` 도구와 `list`의 `search` 입력의 테스트를 `plugin/hooks/tools.test.ts`에 추가 (`contracts/tools.md`의 표대로 명령 인자로 바꿈, `show`와 `trash`는 읽기 전용, `purge`에 해당하는 도구가 등록되지 않음)
 
 ### Implementation for User Story 3
 
-- [ ] T037 [US3] `Filter.search`와 고르는 규칙을 `crates/tooktak-core/src/query.rs`에 구현 (`research.md` R11)
-- [ ] T038 [US3] `list`와 `trash`의 `--search` 옵션을 `crates/tooktak-cli/src/args.rs`, `crates/tooktak-cli/src/main.rs`에 구현하고 `specs/001-task-file-store/contracts/cli.md`의 두 명령 표에 추가
-- [ ] T039 [US3] `show`, `remove`, `restore`, `trash` 도구와 `list`의 `search` 입력을 `plugin/hooks/tools.ts`에 구현
-- [ ] T040 [US3] 스킬 문서의 "대화로 관리"와 "스킬이 시키지 않는 것" 부분을 `contracts/skill.md`대로 `plugin/skills/tasks/SKILL.md`에 작성
-- [ ] T041 [US3] `cargo test --workspace`와 `claude plugin test plugin`으로 T034~T036의 테스트가 통과하는지 확인하고 `quickstart.md`의 수동 검증 5를 실행
+- [x] T037 [US3] `Filter.search`와 고르는 규칙을 `crates/tooktak-core/src/query.rs`에 구현 (`research.md` R11)
+- [x] T038 [US3] `list`와 `trash`의 `--search` 옵션을 `crates/tooktak-cli/src/args.rs`, `crates/tooktak-cli/src/main.rs`에 구현하고 `specs/001-task-file-store/contracts/cli.md`의 두 명령 표에 추가
+- [x] T039 [US3] `show`, `remove`, `restore`, `trash` 도구와 `list`의 `search` 입력을 `plugin/hooks/tools.ts`에 구현
+- [x] T040 [US3] 스킬 문서의 "대화로 관리"와 "스킬이 시키지 않는 것" 부분을 `contracts/skill.md`대로 `plugin/skills/tasks/SKILL.md`에 작성
+- [x] T041 [US3] `cargo test --workspace`와 `claude plugin test plugin`으로 T034~T036의 테스트가 통과하는지 확인하고 `quickstart.md`의 수동 검증 5를 실행
 
 **Checkpoint**: 모든 사용자 스토리가 각각 따로 동작하는 상태
 

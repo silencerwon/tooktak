@@ -65,6 +65,9 @@ pub enum Command {
         /// 끝난 할 일까지 모두 보여 줌
         #[arg(long)]
         all: bool,
+        /// 제목에 이 글이 들어 있는 할 일만 보여 줌
+        #[arg(long, value_name = "글")]
+        search: Option<String>,
     },
     /// 할 일 하나의 모든 항목을 조회
     Show {
@@ -121,7 +124,11 @@ pub enum Command {
         id: u32,
     },
     /// 휴지통의 할 일 목록을 조회
-    Trash,
+    Trash {
+        /// 제목에 이 글이 들어 있는 할 일만 보여 줌
+        #[arg(long, value_name = "글")]
+        search: Option<String>,
+    },
     /// 휴지통의 할 일을 복구
     Restore {
         /// 번호
