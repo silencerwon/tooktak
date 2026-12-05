@@ -31,7 +31,7 @@
 
 - `cargo test` (코어와 명령줄 추가분)
 - `claude plugin test plugin/` (hooks 모듈)
-- `tsc -p plugin/`, `claude plugin validate plugin/`
+- `claude plugin validate plugin/` (타입 오류도 이 검사가 경고로 보고함)
 
 **Target Platform**: macOS의 Claude 데스크톱 앱(Code 탭)과 터미널의 Claude Code
 

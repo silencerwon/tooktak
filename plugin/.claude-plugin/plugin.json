@@ -1,0 +1,20 @@
+{
+  "name": "tooktak",
+  "version": "0.1.0",
+  "description": "Tooktak 저장 폴더의 할 일을 Claude와 함께 등록하고 관리합니다.",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "store": {
+      "type": "string",
+      "title": "저장 폴더",
+      "description": "할 일 파일을 두는 Tooktak 저장 폴더의 절대 경로",
+      "default": ""
+    },
+    "bin": {
+      "type": "string",
+      "title": "tooktak 실행 파일",
+      "description": "tooktak 실행 파일의 이름 또는 절대 경로",
+      "default": "tooktak"
+    }
+  }
+}

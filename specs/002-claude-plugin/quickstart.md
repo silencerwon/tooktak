@@ -47,11 +47,9 @@ claude plugin test plugin
 claude plugin validate plugin
 ```
 
-```bash
-tsc -p plugin
-```
-
-- 기대 결과: 모든 테스트와 검사 통과
+- 기대 결과: 모든 테스트 통과, 정적 검사의 출력에 `error TS`가 없음
+- 명령줄의 `claude`가 2.1.335보다 낮으면 데스크톱 앱에 든 실행 파일로 돌림
+  - 위치: `~/Library/Application Support/Claude/claude-code/<버전>/<해시>/claude.app/Contents/MacOS/claude`
 
 ## 수동 검증
 
@@ -125,3 +123,24 @@ tsc -p plugin
 
 - 자동 테스트와 검사가 모두 통과함
 - 수동 검증 1~7의 기대 결과가 모두 맞음
+
+## 검증 기록
+
+### 2026-12-06: MVP (Phase 1~3)
+
+- 환경: Claude Code 2.1.335(데스크톱 앱에 든 실행 파일), `tooktak` 0.1.0
+- 자동 테스트: `claude plugin test plugin` 44개 통과 (2.1.332에서도 통과)
+- 정적 검사: `claude plugin validate plugin` 통과, `error TS` 없음
+- 수동 검증 2, 3은 비대화형 세션(`claude -p --plugin-dir plugin`)으로 실행함
+  - 저장 폴더와 실행 파일은 `--settings`의 `pluginConfigs`로 지정함
+  - 패널이 아직 없으므로 "패널에 5초 안에 나옴"은 확인하지 않음
+
+| 던진 내용 | 결과 |
+|---|---|
+| 관리비 납부와 치과 예약이 함께 든 글, 웹 주소 하나 | 승인을 묻지 않고 할 일 2개로 나눠 등록, 마감일 2026-12-07과 2026-12-11 14:00, 두 할 일의 `source.txt`가 보낸 글 전체와 같음, 치과 할 일의 원문 링크에 그 주소가 있음 |
+| PNG 이미지 하나와 등록 요청 | 할 일 1개 등록, `attachments/0003/capture-1.png`의 바이트가 원본과 같음, `.tooktak-inbox/`에 남은 파일 없음 |
+
+- 확인하지 않은 것
+  - 데스크톱 앱과 터미널의 입력란에 이미지를 직접 붙여 넣는 경우
+  - 무엇을 하라는 것인지 알 수 없는 글의 "미분류" 등록
+  - 등록 정확도 표본 평가(수동 검증 6)

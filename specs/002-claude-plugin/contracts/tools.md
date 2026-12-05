@@ -9,9 +9,9 @@
 ## 공통
 
 - 도구 이름은 `mcp__tooktak__<이름>`
-- 성공하면 명령의 JSON 출력에서 `ok`를 뺀 나머지를 돌려줌
+- 성공하면 명령의 JSON 출력에서 `ok`를 뺀 나머지를 JSON 글로 돌려줌
   - `problems`가 비어 있지 않으면 함께 돌려줌 (FR-031)
-- 실패하면 도구 호출의 오류로 `{ kind, message }`를 돌려줌
+- 실패하면 도구 호출의 오류로 `{ kind, message }`를 JSON 글로 돌려줌
   - `kind`는 기능 001의 오류 종류와 아래 표의 종류
 - 실패한 호출은 어떤 파일도 바꾸지 않음
   - `pasted:<n>`을 넘기려고 `.tooktak-inbox/`에 쓴 임시 파일은 성공과 실패에 관계없이 지움
@@ -23,6 +23,9 @@
 | `CliUnavailable` | `tooktak` 실행 파일을 실행할 수 없음 |
 | `UnknownPastedImage` | `attach`의 `pasted:<n>`에 해당하는 이미지가 없음 |
 | `UnknownPrompt` | `source_text`의 `prompt:<n>`에 해당하는 글이 없음 |
+| `InvalidInput` | 필수 입력이 없거나 입력의 형식(문자열, 정수, 목록)이 다름 |
+| `InboxUnwritable` | `pasted:<n>`의 이미지를 `.tooktak-inbox/`에 파일로 쓸 수 없음 |
+| `UnexpectedOutput` | `tooktak`의 출력이 JSON이 아님 |
 
 ## 도구
 

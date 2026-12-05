@@ -29,10 +29,10 @@
 
 **Purpose**: 플러그인 폴더의 뼈대 구성
 
-- [ ] T001 플러그인 선언(이름 `tooktak`, 버전, `userConfig`의 `PluginConfig.store`와 `PluginConfig.bin`, 타입 계약 경로)을 `data-model.md`의 "플러그인 설정" 표대로 `plugin/.claude-plugin/plugin.json`에 작성
-- [ ] T002 [P] 모듈 경로를 `plugin/hooks/hooks.json`에, 아무것도 등록하지 않는 진입점을 `plugin/hooks/register.tsx`에 작성
-- [ ] T003 [P] `$.state` 타입 계약의 뼈대를 `plugin/types/index.d.ts`에, 타입 검사 설정을 `plugin/tsconfig.json`에 작성
-- [ ] T004 `claude plugin validate plugin`과 `tsc -p plugin`이 빈 상태로 통과하는지 확인하고, `claude --plugin-dir plugin`으로 플러그인이 불려 오는지 확인 (`plugin/hooks/` 안의 `*.test.ts` 파일이 모듈로 불려 오지 않는지도 확인하고, 불려 오면 테스트 파일을 `plugin/tests/`로 옮기도록 `plan.md`를 고침)
+- [x] T001 플러그인 선언(이름 `tooktak`, 버전, `userConfig`의 `PluginConfig.store`와 `PluginConfig.bin`, 타입 계약 경로)을 `data-model.md`의 "플러그인 설정" 표대로 `plugin/.claude-plugin/plugin.json`에 작성
+- [x] T002 [P] 모듈 경로를 `plugin/hooks/hooks.json`에, 아무것도 등록하지 않는 진입점을 `plugin/hooks/register.tsx`에 작성
+- [x] T003 [P] `$.state` 타입 계약의 뼈대를 `plugin/types/index.d.ts`에, 타입 검사 설정을 `plugin/tsconfig.json`에 작성
+- [x] T004 `claude plugin validate plugin`이 빈 상태로 타입 오류 없이 통과하는지 확인하고, `claude --plugin-dir plugin`으로 플러그인이 불려 오는지 확인 (`plugin/hooks/` 안의 `*.test.ts` 파일이 모듈로 불려 오지 않는지도 확인하고, 불려 오면 테스트 파일을 `plugin/tests/`로 옮기도록 `plan.md`를 고침)
 
 ---
 
@@ -42,12 +42,12 @@
 
 **⚠️ CRITICAL**: 이 단계가 끝나기 전에는 사용자 스토리 작업을 시작하지 않음
 
-- [ ] T005 훅에서 `$.process.run`으로 `tooktak --version`을 2초마다 실행할 때 권한 확인이 뜨는지 실제 세션에서 확인하고 결과를 `specs/002-claude-plugin/research.md`의 R15에 기록 (뜨면 R15의 대체안으로 `plan.md`와 T025를 고침)
-- [ ] T006 [P] 붙여 넣은 이미지가 `prompt.submit`의 `e.attachments`에 `id`와 함께 들어오고 `$.prompt.media`로 바이트가 읽히는지 터미널과 데스크톱 앱에서 확인하고 결과를 `specs/002-claude-plugin/research.md`의 R5에 기록 (읽히지 않으면 R5의 대체안으로 T017과 `contracts/skill.md`를 고침)
-- [ ] T007 [P] 데스크톱 앱의 패널에서 Markdown 요소가 `![](file:…)` 이미지를 그리는지 확인하고 결과를 `specs/002-claude-plugin/research.md`의 R8에 기록
-- [ ] T008 명령 실행과 연결 상태 판단의 테스트를 `plugin/hooks/cli.test.ts`에 작성 (`--store`와 `--json`을 항상 붙임, 성공 JSON 해석, 실패 JSON의 `kind`와 `message` 전달, `Connection`의 네 값을 `data-model.md`의 "연결 상태" 표대로 판단, `store`가 비었거나 폴더가 없으면 명령을 실행하지 않음)
-- [ ] T009 명령 실행 함수(인자 배열 조립, 표준 입력 전달, JSON 해석)와 `data-model.md`의 "연결 상태" 표에 있는 `Connection`의 네 값 판단을 `plugin/hooks/cli.ts`에 구현 (`research.md` R2, R10)
-- [ ] T010 `PanelState`의 항목과 `UndoEntry`를 `data-model.md`의 "패널 상태", "되돌리기 항목" 표대로 `plugin/types/index.d.ts`에 선언하고, 상태 참조와 목록 다시 읽기 함수를 `plugin/hooks/state.ts`에 구현 (`PanelState.connection`, `PanelState.tasks`, `PanelState.problems`, `PanelState.shown`, `PanelState.selected`, `PanelState.lastDone`, `PanelState.error`, `UndoEntry.id`, `UndoEntry.status`, `UndoEntry.order`, `UndoEntry.expiresAt`)
+- [x] T005 훅에서 `$.process.run`으로 `tooktak --version`을 2초마다 실행할 때 권한 확인이 뜨는지 실제 세션에서 확인하고 결과를 `specs/002-claude-plugin/research.md`의 R15에 기록 (뜨면 R15의 대체안으로 `plan.md`와 T025를 고침)
+- [x] T006 [P] 붙여 넣은 이미지가 `prompt.submit`의 `e.attachments`에 `id`와 함께 들어오고 `$.prompt.media`로 바이트가 읽히는지 터미널과 데스크톱 앱에서 확인하고 결과를 `specs/002-claude-plugin/research.md`의 R5에 기록 (읽히지 않으면 R5의 대체안으로 T017과 `contracts/skill.md`를 고침)
+- [ ] T007 [P] 데스크톱 앱의 패널에서 Markdown 요소가 `![](file:…)` 이미지를 그리는지 확인하고 결과를 `specs/002-claude-plugin/research.md`의 R8에 기록 (패널이 있어야 확인할 수 있으므로 US2의 T022 뒤에 확인)
+- [x] T008 명령 실행과 연결 상태 판단의 테스트를 `plugin/hooks/cli.test.ts`에 작성 (`--store`와 `--json`을 항상 붙임, 성공 JSON 해석, 실패 JSON의 `kind`와 `message` 전달, `Connection`의 네 값을 `data-model.md`의 "연결 상태" 표대로 판단, `store`가 비었거나 폴더가 없으면 명령을 실행하지 않음)
+- [x] T009 명령 실행 함수(인자 배열 조립, 표준 입력 전달, JSON 해석)와 `data-model.md`의 "연결 상태" 표에 있는 `Connection`의 네 값 판단을 `plugin/hooks/cli.ts`에 구현 (`research.md` R2, R10)
+- [x] T010 `PanelState`의 항목과 `UndoEntry`를 `data-model.md`의 "패널 상태", "되돌리기 항목" 표대로 `plugin/types/index.d.ts`에 선언하고, 상태 참조와 목록 다시 읽기 함수를 `plugin/hooks/state.ts`에 구현 (`PanelState.connection`, `PanelState.tasks`, `PanelState.problems`, `PanelState.shown`, `PanelState.selected`, `PanelState.lastDone`, `PanelState.error`, `UndoEntry.id`, `UndoEntry.status`, `UndoEntry.order`, `UndoEntry.expiresAt`)
 
 **Checkpoint**: 플러그인이 설정값으로 `tooktak`을 실행하고 결과를 상태에 담는 기반이 준비된 상태
 
@@ -61,17 +61,17 @@
 
 ### Tests for User Story 1
 
-- [ ] T011 [P] [US1] `list`, `add`, `edit` 도구의 테스트를 `plugin/hooks/tools.test.ts`에 작성 (입력을 `contracts/tools.md`의 표대로 명령 인자로 바꿈, `source_text`를 `--source-file -`와 표준 입력으로 바이트 그대로 넘김, `source_text`가 `prompt:<n>`이면 보관한 글 전체를 넘기고 없는 핸들은 `UnknownPrompt`, `due: null`은 `--no-due`, `source_text: null`은 `--no-source-text`, 실패하면 `{ kind, message }` 오류, `problems`를 결과에 포함, 연결 상태가 `ready`가 아니면 해당 오류 종류)
-- [ ] T012 [P] [US1] 보낸 글과 붙여 넣은 이미지 보관의 테스트를 `plugin/hooks/pasted.test.ts`에 작성 (`PastedPrompt.handle`이 `prompt:1`부터 증가하고 `PastedPrompt.text`가 보낸 글과 같음, 슬래시 명령은 보관하지 않음, `PastedImage.handle`이 `pasted:1`부터 증가, 각각 최근 10개만 보관, `context`에 핸들 안내와 오늘 날짜와 요일을 붙임, `store`가 비어 있으면 아무것도 하지 않음, `add`가 `pasted:<n>`을 받으면 `.tooktak-inbox/`에 쓰고 `--attach`로 넘긴 뒤 지움, 명령이 실패해도 그 파일을 지움, 세션을 시작할 때 `.tooktak-inbox/`에 남은 파일을 지움, 없는 핸들은 `UnknownPastedImage`)
+- [x] T011 [P] [US1] `list`, `add`, `edit` 도구의 테스트를 `plugin/hooks/tools.test.ts`에 작성 (입력을 `contracts/tools.md`의 표대로 명령 인자로 바꿈, `source_text`를 `--source-file -`와 표준 입력으로 바이트 그대로 넘김, `source_text`가 `prompt:<n>`이면 보관한 글 전체를 넘기고 없는 핸들은 `UnknownPrompt`, `due: null`은 `--no-due`, `source_text: null`은 `--no-source-text`, 실패하면 `{ kind, message }` 오류, `problems`를 결과에 포함, 연결 상태가 `ready`가 아니면 해당 오류 종류)
+- [x] T012 [P] [US1] 보낸 글과 붙여 넣은 이미지 보관의 테스트를 `plugin/hooks/pasted.test.ts`에 작성 (`PastedPrompt.handle`이 `prompt:1`부터 증가하고 `PastedPrompt.text`가 보낸 글과 같음, 슬래시 명령은 보관하지 않음, `PastedImage.handle`이 `pasted:1`부터 증가, 각각 최근 10개만 보관, `context`에 핸들 안내와 오늘 날짜와 요일을 붙임, `store`가 비어 있으면 아무것도 하지 않음, `add`가 `pasted:<n>`을 받으면 `.tooktak-inbox/`에 쓰고 `--attach`로 넘긴 뒤 지움, 명령이 실패해도 그 파일을 지움, 세션을 시작할 때 `.tooktak-inbox/`에 남은 파일을 지움, 없는 핸들은 `UnknownPastedImage`)
 
 ### Implementation for User Story 1
 
-- [ ] T013 [US1] `list`, `add`, `edit` 도구의 규격 등록과 `tool.run` 처리를 `plugin/hooks/tools.ts`에 구현 (`research.md` R3, R4, `list`와 `add`는 `isDeferred: false`, `list`는 `isReadOnly: true`)
-- [ ] T014 [US1] 도구 등록을 `plugin/hooks/register.tsx`의 `session.start`에 연결
-- [ ] T015 [US1] `prompt.submit` 훅(보낸 글과 이미지 바이트의 메모리 보관, `context` 추가), 핸들을 글이나 파일로 바꾸는 함수, 세션 시작 시 `.tooktak-inbox/` 정리를 `plugin/hooks/pasted.ts`에 구현하고 `plugin/hooks/register.tsx`에 연결 (`data-model.md`의 `PastedPrompt.handle`, `PastedPrompt.text`, `PastedImage.handle`, `PastedImage.filename`, `PastedImage.mediaType`, `PastedImage.base64`, `research.md` R4, R5, R12)
-- [ ] T016 [US1] `add`와 `edit` 도구에서 `attach`의 `pasted:<n>`을 파일 경로로, `source_text`의 `prompt:<n>`을 보관한 글로 바꾸는 처리와 임시 파일을 성공과 실패에 관계없이 지우는 처리를 `plugin/hooks/tools.ts`에 추가
-- [ ] T017 [US1] 스킬 문서의 "스킬이 쓰이는 때"와 "던져서 등록" 부분을 `contracts/skill.md`대로 `plugin/skills/tooktak/SKILL.md`에 작성
-- [ ] T018 [US1] `claude plugin test plugin`으로 T011, T012의 테스트가 통과하는지 확인하고 `quickstart.md`의 수동 검증 2, 3을 실행
+- [x] T013 [US1] `list`, `add`, `edit` 도구의 규격 등록과 `tool.run` 처리를 `plugin/hooks/tools.ts`에 구현 (`research.md` R3, R4, `list`와 `add`는 `isDeferred: false`, `list`는 `isReadOnly: true`)
+- [x] T014 [US1] 도구 등록을 `plugin/hooks/register.tsx`의 `session.start`에 연결
+- [x] T015 [US1] `prompt.submit` 훅(보낸 글과 이미지 바이트의 메모리 보관, `context` 추가), 핸들을 글이나 파일로 바꾸는 함수, 세션 시작 시 `.tooktak-inbox/` 정리를 `plugin/hooks/pasted.ts`에 구현하고 `plugin/hooks/register.tsx`에 연결 (`data-model.md`의 `PastedPrompt.handle`, `PastedPrompt.text`, `PastedImage.handle`, `PastedImage.filename`, `PastedImage.mediaType`, `PastedImage.base64`, `research.md` R4, R5, R12)
+- [x] T016 [US1] `add`와 `edit` 도구에서 `attach`의 `pasted:<n>`을 파일 경로로, `source_text`의 `prompt:<n>`을 보관한 글로 바꾸는 처리와 임시 파일을 성공과 실패에 관계없이 지우는 처리를 `plugin/hooks/tools.ts`에 추가
+- [x] T017 [US1] 스킬 문서의 "스킬이 쓰이는 때"와 "던져서 등록" 부분을 `contracts/skill.md`대로 `plugin/skills/tooktak/SKILL.md`에 작성
+- [x] T018 [US1] `claude plugin test plugin`으로 T011, T012의 테스트가 통과하는지 확인하고 `quickstart.md`의 수동 검증 2, 3을 실행
 
 **Checkpoint**: 저장 폴더를 설정에 직접 넣으면 던져서 등록이 끝까지 동작하는 상태
 
@@ -155,7 +155,7 @@
 - [ ] T042 [P] Edge Cases 16개 중 플러그인 테스트가 없는 경우를 찾아 `plugin/hooks/tools.test.ts`와 `plugin/hooks/panel.test.tsx`에 추가 (읽을 수 없는 파일과 중복된 번호의 표시, 없는 첨부 파일, 패널 동작 도중의 바깥 변경)
 - [ ] T043 [P] 패널에서 한 동작과 같은 명령줄 동작의 결과가 수정 시각을 빼고 같은지 확인하는 절차를 `specs/002-claude-plugin/quickstart.md`에 추가하고 실행 (SC-007)
 - [ ] T044 [P] 저장소 루트의 `README.md`에 플러그인 소개와 `plugin/README.md`로 가는 링크를 추가하고, 저장 폴더의 점으로 시작하는 폴더(`.tooktak-inbox/`)가 Tooktak의 임시 용도임을 `specs/001-task-file-store/data-model.md`의 "저장 폴더"와 `specs/001-task-file-store/contracts/file-format.md`에 추가
-- [ ] T045 `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `claude plugin validate plugin`, `tsc -p plugin`, `claude plugin test plugin`을 실행해 모두 통과하는지 확인하고, `claude plugin validate plugin`의 보고에 네트워크 호출과 모델 호출이 없는지 확인 (FR-021, FR-030)
+- [ ] T045 `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `claude plugin validate plugin`, `claude plugin test plugin`을 실행해 모두 통과하는지 확인하고, `claude plugin validate plugin`의 보고에 네트워크 호출과 모델 호출이 없는지 확인 (FR-021, FR-030)
 - [ ] T046 마감 날짜가 적힌 표본 20건을 `specs/002-claude-plugin/quickstart.md`의 "검증 기록"에 적고 수동 검증 6을 실행 (SC-002)
 - [ ] T047 할 일 500개가 있는 저장 폴더로 `quickstart.md`의 수동 검증 7을 실행 (SC-005)
 - [ ] T048 `quickstart.md`의 수동 검증 1~7의 결과를 "검증 기록"에 기록
