@@ -113,7 +113,7 @@ plugin/
 ├── types/
 │   └── index.d.ts           # $.state 타입 계약
 ├── skills/
-│   └── tooktak/
+│   └── tasks/
 │       └── SKILL.md         # contracts/skill.md의 규칙을 담은 스킬 문서
 └── README.md                # 설치, 저장 폴더 지정, 사용법
 

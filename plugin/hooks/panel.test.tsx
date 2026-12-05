@@ -53,6 +53,8 @@ type World = {
   /** 다음 `edit`가 이 오류로 실패함. */
   failEdit?: { kind: string; message: string }
   exists: boolean
+  /** `tooktak` 실행 파일이 없는 것처럼 실행에 실패함. */
+  noCli: boolean
   prompts: number
   /** `tooktak`이 아닌 명령의 인자. */
   opened: string[][]
@@ -76,6 +78,7 @@ const world = (on: On, tasks: Task[] = []): World => {
     tasks,
     problems: [],
     exists: true,
+    noCli: false,
     prompts: 0,
     opened: [],
     clock: mock.clock(on, { now: 1_000_000 }),
@@ -99,6 +102,7 @@ const world = (on: On, tasks: Task[] = []): World => {
 
       return ok('')
     }
+    if (seen.noCli) throw new Error('ENOENT: Executable not found')
     const args = e.argv.slice(BASE.length)
     seen.runs.push([...args])
     if (args[0] === 'list') {
@@ -215,27 +219,64 @@ test('problems가 있으면 개수와 파일 이름을 보여 줌', READY, async
   await ui.unmount()
 })
 
-test('저장 폴더를 지정하지 않았으면 안내만 보여 줌', async ($, on) => {
+test('저장 폴더를 지정하지 않았으면 원인과 지정하는 방법만 보여 줌', async ($, on) => {
   const seen = world(on, [task(1, 1)])
 
   await $.command.run(OPEN)
   const ui = await $.ui.mount(PANE)
 
   expect(await ui.find({ type: 'Text', text: /저장 폴더를 지정하지 않음/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /\/tooktak store <경로>/ })).toBeDefined()
   expect(await ui.findAll({ type: 'Button' })).toEqual([])
   expect(seen.runs).toEqual([])
+  expect(seen.opened).toEqual([])
   await ui.unmount()
 })
 
-test('저장 폴더가 없으면 안내만 보여 줌', READY, async ($, on) => {
+test('저장 폴더가 없으면 그 경로와 해결 방법만 보여 주고 폴더를 만들지 않음', READY, async ($, on) => {
   const seen = world(on, [task(1, 1)])
   seen.exists = false
 
   await $.command.run(OPEN)
   const ui = await $.ui.mount(PANE)
 
-  expect(await ui.find({ type: 'Text', text: /저장 폴더를 찾을 수 없음/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /저장 폴더를 찾을 수 없음: \/s/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /\/tooktak store <경로>/ })).toBeDefined()
   expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  expect(seen.runs).toEqual([])
+  expect(seen.opened).toEqual([])
+  await ui.unmount()
+})
+
+test('tooktak을 실행할 수 없으면 원인과 설치 안내만 보여 줌', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1)])
+  seen.noCli = true
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+
+  expect(
+    await ui.find({ type: 'Text', text: /tooktak 실행 파일을 실행할 수 없음: tooktak/ }),
+  ).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /tooktak 실행 파일"에 절대 경로/ })).toBeDefined()
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  expect(seen.opened).toEqual([])
+  await ui.unmount()
+})
+
+test('연결이 돌아오면 다음 주기에 목록을 보여 줌', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1)])
+  seen.exists = false
+
+  await $.session.start(START)
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+
+  seen.exists = true
+  await seen.clock.advance(2000)
+
+  expect(await ui.find({ type: 'Button', key: 'done-1' })).toBeDefined()
   await ui.unmount()
 })
 

@@ -1,7 +1,7 @@
 import type { Register } from 'claude-code'
 
 import { readConfig } from './cli'
-import { PANE, openPanel, registerCommands } from './commands'
+import { PANE, registerCommands, runCommand } from './commands'
 import { renderPanel } from './panel'
 import { clearInbox, collect, createVault } from './pasted'
 import { TICK_MS, refreshIfOpen } from './state'
@@ -14,10 +14,11 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     await registerTools($)
-    await registerCommands($)
     await clearInbox($, config)
     // 패널을 연 세션에서만 실제로 읽음. 타이머는 모듈을 다시 불러오면 새로 걸림.
     $.clock.every(TICK_MS, () => refreshIfOpen($, config))
+    // 명령 이름이 거부되어도 도구와 주기적인 읽기는 동작하도록 마지막에 등록함.
+    await registerCommands($)
 
     return next(e)
   })
@@ -31,7 +32,9 @@ export const register: Register = (on, options) => {
     )
   })
 
-  on('command.run', { command: 'tooktak' }, $ => openPanel($, config))
+  on('command.run', { command: 'tooktak' }, ($, e) =>
+    runCommand($, config, e.args),
+  )
 
   on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) =>
     renderPanel($, e, config),

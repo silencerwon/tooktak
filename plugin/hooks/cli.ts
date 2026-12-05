@@ -38,23 +38,50 @@ const fail = (kind: string, message: string): CliOutcome => ({
 const reason = (err: unknown): string =>
   err instanceof Error ? err.message : String(err)
 
+/** 연결되지 않은 상태 하나의 안내: 원인과 해결 방법. */
+export type Guide = { cause: string; fix: string }
+
+export const STORE_COMMAND = '/tooktak store <경로>'
+
+/**
+ * 연결 상태별 안내. 도구의 오류와 패널의 안내가 같은 문구를 씀.
+ */
+export const guide = (
+  state: Exclude<Connection, 'ready'>,
+  config: Config,
+): Guide => {
+  switch (state) {
+    case 'not_set':
+      return {
+        cause: '저장 폴더를 지정하지 않음',
+        fix: `대화 입력란에 ${STORE_COMMAND}를 입력해 Tooktak 저장 폴더를 지정하십시오.`,
+      }
+    case 'missing':
+      return {
+        cause: `저장 폴더를 찾을 수 없음: ${config.store}`,
+        fix: `폴더가 있는지 확인하거나 ${STORE_COMMAND}로 저장 폴더를 다시 지정하십시오.`,
+      }
+    case 'no_cli':
+      return {
+        cause: `tooktak 실행 파일을 실행할 수 없음: ${config.bin}`,
+        fix: 'tooktak 명령줄 도구를 설치하거나 플러그인 설정의 "tooktak 실행 파일"에 절대 경로를 넣으십시오.',
+      }
+  }
+}
+
+const said = ({ cause, fix }: Guide, detail = ''): string =>
+  `${cause}${detail === '' ? '' : ` (${detail})`}. ${fix}`
+
 /** 저장 폴더를 쓸 수 없으면 그 오류를, 쓸 수 있으면 `undefined`를 돌려줌. */
 export async function storeProblem(
   $: CliHost,
   config: Config,
 ): Promise<CliError | undefined> {
   if (config.store === '') {
-    return {
-      kind: 'StoreNotSet',
-      message:
-        '저장 폴더를 지정하지 않음. 플러그인 설정의 "저장 폴더"에 Tooktak 저장 폴더의 절대 경로를 넣어야 함',
-    }
+    return { kind: 'StoreNotSet', message: said(guide('not_set', config)) }
   }
   if (!(await $.fs.exists(config.store))) {
-    return {
-      kind: 'StoreUnavailable',
-      message: `저장 폴더를 찾을 수 없음: ${config.store}`,
-    }
+    return { kind: 'StoreUnavailable', message: said(guide('missing', config)) }
   }
 
   return undefined
@@ -84,9 +111,9 @@ const parse = (stdout: string, stderr: string): CliOutcome => {
     )
   }
 
-  const said = (stderr.trim() === '' ? stdout : stderr).trim().slice(0, 500)
+  const output = (stderr.trim() === '' ? stdout : stderr).trim().slice(0, 500)
 
-  return fail('UnexpectedOutput', `tooktak의 출력을 해석할 수 없음: ${said}`)
+  return fail('UnexpectedOutput', `tooktak의 출력을 해석할 수 없음: ${output}`)
 }
 
 /**
@@ -111,10 +138,7 @@ export async function run(
 
     return parse(ran.stdout, ran.stderr)
   } catch (err) {
-    return fail(
-      'CliUnavailable',
-      `tooktak 실행 파일을 실행할 수 없음 (${config.bin}): ${reason(err)}`,
-    )
+    return fail('CliUnavailable', said(guide('no_cli', config), reason(err)))
   }
 }
 

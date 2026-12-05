@@ -12,7 +12,7 @@
 - **Decision**: 저장소의 `plugin/` 폴더 하나에 hooks 모듈(mod)과 스킬을 함께 둠
   - `.claude-plugin/plugin.json`: 이름 `tooktak`, 버전, 설정 항목(`userConfig`), 타입 계약 경로
   - `hooks/hooks.json`과 `hooks/register.tsx`: 패널, 도구, 슬래시 명령, 이미지 보관
-  - `skills/tooktak/SKILL.md`: 던져서 등록과 대화 중 관리의 행동 규칙
+  - `skills/tasks/SKILL.md`: 던져서 등록과 대화 중 관리의 행동 규칙
 - **Rationale**
   - 플러그인 폴더는 hooks 모듈과 `skills/`를 함께 담음 (확인함)
   - 사용자가 하나만 설치하면 됨 (FR-001)
@@ -166,6 +166,15 @@
   - 모듈은 명령을 실행할 때마다 `--store <경로>`를 붙임
   - 저장 폴더가 없으면 `add`를 포함한 모든 동작을 거부하고 안내함 (FR-003)
     - `/tooktak store <경로>`로 지정할 때만 사용자의 확인을 받아 새 폴더를 만듦
+- **구현하며 확인한 것** (2026-12-06)
+  - `store`는 `$.config.set({ key: 'tooktak.store', value })`로 저장함 (키는 `<플러그인>.<항목>`)
+  - 폴더를 만들지는 `$.ui.ask`로 물음
+    - 질문을 닫았거나 물을 사람이 없는 실행(`claude -p`)이면 거절로 보고 폴더를 만들지 않음
+  - `~`는 `$.env.get('HOME')`, 상대 경로는 `$.session.cwd()`를 기준으로 절대 경로로 바꿈
+  - 스킬의 이름이 플러그인의 이름과 같으면 `/tooktak` 명령의 등록이 거부됨
+    - 거부 문구: `"/tooktak" refused: it is the plugin's /tooktak:tooktak`
+    - 스킬의 폴더와 이름을 `tasks`로 바꿈 (`skills/tasks/SKILL.md`)
+    - 명령 등록은 `session.start`의 마지막에 두어, 거부되어도 도구와 주기적인 읽기가 동작하게 함
 - **Rationale**
   - `userConfig` 값은 세션과 재시작을 넘어 유지됨 (FR-002)
   - 데스크톱 앱이 띄운 세션의 PATH에 `~/.cargo/bin`이 없을 때 `bin`에 절대 경로를 넣어 해결함
@@ -230,6 +239,9 @@
   - `read`와 `update`는 `atom`을 만든 파일 안에서만 그 상태를 가리킬 수 있음
     - 다른 파일은 그 파일이 내보낸 함수(`readPanel` 등)를 거쳐 읽고 씀
   - `$.clock`을 쓰는 훅의 테스트는 `mock.clock(on)`으로 가짜 시계를 둬야 함
+  - 테스트에서 `$.ui.ask`의 답은 `on('tool.call', { tool: 'AskUserQuestion' }, ...)`이 `{ result: { questions, answers } }`로 돌려줌
+    - `{ deny }`를 돌려주면 질문을 닫은 것과 같이 `$.ui.ask`가 거부함
+  - 테스트 엔진은 명령 이름과 스킬 이름의 충돌을 검사하지 않으므로 명령 등록은 실제 세션으로 확인해야 함
   - `plugin/hooks/` 안의 `*.test.ts`는 모듈로 불려 오지 않음
     - `hooks.json`이 이름을 적은 모듈만 불려 옴
 

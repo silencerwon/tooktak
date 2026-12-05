@@ -4,6 +4,8 @@ Tooktak은 할 일 하나를 Markdown 파일 하나로 저장하는 개인용 �
 
 현재 버전은 코어 라이브러리(`tooktak-core`)와 명령줄 도구(`tooktak`)를 제공합니다.
 
+Claude Code에서 할 일을 다루는 플러그인은 [plugin/README.md](plugin/README.md)에서 설명합니다.
+
 ## 설치
 
 1. Rust 1.100 이상을 설치합니다. 설치 방법은 [rustup 안내](https://rustup.rs)를 따릅니다.

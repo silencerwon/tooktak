@@ -2,7 +2,7 @@
 
 **Feature**: `002-claude-plugin` | **Date**: 2026-12-06
 
-- 플러그인의 스킬 문서(`skills/tooktak/SKILL.md`)가 Claude에게 지시해야 하는 내용
+- 플러그인의 스킬 문서(`skills/tasks/SKILL.md`)가 Claude에게 지시해야 하는 내용
 - 스킬 문서의 문장은 구현에서 정하고, 이 문서는 빠지면 안 되는 규칙만 정함
 
 ## 스킬이 쓰이는 때

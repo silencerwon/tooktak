@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
+import { guide } from './cli'
 import { TOOLS } from './tools'
 
 const READY = { options: { store: '/s', bin: 'tooktak' } }
@@ -15,6 +16,8 @@ type Run = { argv: readonly string[]; stdin?: string }
 type World = {
   runs: Run[]
   registered: Record<string, unknown>[]
+  /** `$.fs.write`가 받은 경로. */
+  writes: string[]
 }
 
 // 플러그인 아래에는 아무것도 없으므로 여기의 훅이 엔진 역할을 대신함.
@@ -22,7 +25,7 @@ const world = (
   on: On,
   answer: { stdout?: string; exists?: boolean; throws?: string } = {},
 ): World => {
-  const seen: World = { runs: [], registered: [] }
+  const seen: World = { runs: [], registered: [], writes: [] }
 
   mock.clock(on)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -33,6 +36,11 @@ const world = (
   })
   on('fs.exists', () => ({ value: answer.exists ?? true }))
   on('fs.list', () => ({ value: [] }))
+  on('fs.write', (_, e) => {
+    seen.writes.push(e.path)
+
+    return { value: undefined }
+  })
   on('process.run', (_, e) => {
     const stdin = e.init?.stdin
     seen.runs.push(
@@ -318,37 +326,78 @@ test('명령이 실패하면 kind와 message를 오류로 돌려줌', READY, asy
   })
 })
 
-test('저장 폴더를 지정하지 않았으면 StoreNotSet', async ($, on) => {
+const said = ({ cause, fix }: { cause: string; fix: string }) => `${cause}. ${fix}`
+
+test('저장 폴더를 지정하지 않았으면 StoreNotSet과 지정하는 방법을 돌려줌', async ($, on) => {
   const seen = world(on)
 
   const ran = await $.tool.run({ tool: 'mcp__tooktak__list', tool_use_id: 't' })
 
   expect(failure(ran)).toEqual({
     kind: 'StoreNotSet',
-    message: expect.any(String),
+    message: said(guide('not_set', { store: '', bin: 'tooktak' })),
   })
+  expect(JSON.stringify(failure(ran))).toContain('/tooktak store <경로>')
   expect(seen.runs).toEqual([])
 })
 
-test('저장 폴더가 없으면 StoreUnavailable', READY, async ($, on) => {
+test('저장 폴더가 없으면 StoreUnavailable과 그 경로를 돌려줌', READY, async ($, on) => {
   const seen = world(on, { exists: false })
 
   const ran = await $.tool.run({ tool: 'mcp__tooktak__list', tool_use_id: 't' })
 
   expect(failure(ran)).toEqual({
     kind: 'StoreUnavailable',
-    message: expect.any(String),
+    message: said(guide('missing', READY.options)),
   })
+  expect(JSON.stringify(failure(ran))).toContain('/s')
   expect(seen.runs).toEqual([])
 })
 
-test('실행 파일을 실행할 수 없으면 CliUnavailable', READY, async ($, on) => {
+test('실행 파일을 실행할 수 없으면 CliUnavailable과 설치 안내를 돌려줌', READY, async ($, on) => {
   world(on, { throws: 'ENOENT: Executable not found' })
 
   const ran = await $.tool.run({ tool: 'mcp__tooktak__list', tool_use_id: 't' })
+  const { cause, fix } = guide('no_cli', READY.options)
+
+  const failed = failure(ran) as { kind: string; message: string }
+
+  expect(failed.kind).toBe('CliUnavailable')
+  expect(failed.message).toContain(cause)
+  expect(failed.message).toContain(fix)
+})
+
+test('연결되지 않았으면 add가 저장 폴더와 파일을 만들지 않음', async ($, on) => {
+  const unset = world(on)
+
+  const ran = await $.tool.run({
+    tool: 'mcp__tooktak__add',
+    tool_use_id: 't',
+    title: '우유 사기',
+    source_text: '우유 사야 함',
+  })
 
   expect(failure(ran)).toEqual({
-    kind: 'CliUnavailable',
+    kind: 'StoreNotSet',
     message: expect.any(String),
   })
+  expect(unset.runs).toEqual([])
+  expect(unset.writes).toEqual([])
+})
+
+test('저장 폴더가 없으면 add가 폴더를 만들지 않음', READY, async ($, on) => {
+  const seen = world(on, { exists: false })
+
+  const ran = await $.tool.run({
+    tool: 'mcp__tooktak__add',
+    tool_use_id: 't',
+    title: '우유 사기',
+  })
+
+  expect(failure(ran)).toEqual({
+    kind: 'StoreUnavailable',
+    message: expect.any(String),
+  })
+  expect(seen.runs).toEqual([])
+  expect(seen.writes).toEqual([])
 })

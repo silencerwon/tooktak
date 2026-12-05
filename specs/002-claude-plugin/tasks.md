@@ -70,7 +70,7 @@
 - [x] T014 [US1] 도구 등록을 `plugin/hooks/register.tsx`의 `session.start`에 연결
 - [x] T015 [US1] `prompt.submit` 훅(보낸 글과 이미지 바이트의 메모리 보관, `context` 추가), 핸들을 글이나 파일로 바꾸는 함수, 세션 시작 시 `.tooktak-inbox/` 정리를 `plugin/hooks/pasted.ts`에 구현하고 `plugin/hooks/register.tsx`에 연결 (`data-model.md`의 `PastedPrompt.handle`, `PastedPrompt.text`, `PastedImage.handle`, `PastedImage.filename`, `PastedImage.mediaType`, `PastedImage.base64`, `research.md` R4, R5, R12)
 - [x] T016 [US1] `add`와 `edit` 도구에서 `attach`의 `pasted:<n>`을 파일 경로로, `source_text`의 `prompt:<n>`을 보관한 글로 바꾸는 처리와 임시 파일을 성공과 실패에 관계없이 지우는 처리를 `plugin/hooks/tools.ts`에 추가
-- [x] T017 [US1] 스킬 문서의 "스킬이 쓰이는 때"와 "던져서 등록" 부분을 `contracts/skill.md`대로 `plugin/skills/tooktak/SKILL.md`에 작성
+- [x] T017 [US1] 스킬 문서의 "스킬이 쓰이는 때"와 "던져서 등록" 부분을 `contracts/skill.md`대로 `plugin/skills/tasks/SKILL.md`에 작성
 - [x] T018 [US1] `claude plugin test plugin`으로 T011, T012의 테스트가 통과하는지 확인하고 `quickstart.md`의 수동 검증 2, 3을 실행
 
 **Checkpoint**: 저장 폴더를 설정에 직접 넣으면 던져서 등록이 끝까지 동작하는 상태
@@ -110,15 +110,17 @@
 
 ### Tests for User Story 4
 
-- [ ] T028 [P] [US4] `/tooktak store` 명령의 테스트를 `plugin/hooks/commands.test.ts`에 작성 (경로 없이 실행하면 지금 값을 알려 줌, 있는 폴더를 지정하면 `PluginConfig.store`에 저장, 없는 폴더는 묻고 동의해야 만듦, 거절하면 아무것도 만들지 않음, 상대 경로와 `~`를 절대 경로로 바꿈)
-- [ ] T029 [P] [US4] 연결되지 않은 상태의 테스트를 `plugin/hooks/tools.test.ts`와 `plugin/hooks/panel.test.tsx`에 추가 (`not_set`, `missing`, `no_cli`에서 도구와 패널이 `data-model.md`의 "연결 상태" 표의 안내를 내고 어떤 파일도 만들지 않음, `add` 도구도 저장 폴더를 만들지 않음)
+- [x] T028 [P] [US4] `/tooktak store` 명령의 테스트를 `plugin/hooks/commands.test.ts`에 작성 (경로 없이 실행하면 지금 값을 알려 줌, 있는 폴더를 지정하면 `PluginConfig.store`에 저장, 없는 폴더는 묻고 동의해야 만듦, 거절하면 아무것도 만들지 않음, 상대 경로와 `~`를 절대 경로로 바꿈)
+- [x] T029 [P] [US4] 연결되지 않은 상태의 테스트를 `plugin/hooks/tools.test.ts`와 `plugin/hooks/panel.test.tsx`에 추가 (`not_set`, `missing`, `no_cli`에서 도구와 패널이 `data-model.md`의 "연결 상태" 표의 안내를 내고 어떤 파일도 만들지 않음, `add` 도구도 저장 폴더를 만들지 않음)
 
 ### Implementation for User Story 4
 
-- [ ] T030 [US4] `/tooktak store` 명령(값 알려 주기, 지정, 확인을 거친 폴더 생성)을 `plugin/hooks/commands.ts`에 구현 (`research.md` R10)
-- [ ] T031 [US4] 연결 상태별 안내 문구(원인과 해결 방법)를 `plugin/hooks/cli.ts`에 정리하고 도구의 오류와 패널의 안내가 같은 문구를 쓰게 함
-- [ ] T032 [P] [US4] 설치(명령줄 도구, 플러그인), 저장 폴더 지정, `bin` 설정, 사용법을 `plugin/README.md`에 작성
+- [x] T030 [US4] `/tooktak store` 명령(값 알려 주기, 지정, 확인을 거친 폴더 생성)을 `plugin/hooks/commands.ts`에 구현 (`research.md` R10)
+- [x] T031 [US4] 연결 상태별 안내 문구(원인과 해결 방법)를 `plugin/hooks/cli.ts`에 정리하고 도구의 오류와 패널의 안내가 같은 문구를 쓰게 함
+- [x] T032 [P] [US4] 설치(명령줄 도구, 플러그인), 저장 폴더 지정, `bin` 설정, 사용법을 `plugin/README.md`에 작성
 - [ ] T033 [US4] `claude plugin test plugin`으로 T028, T029의 테스트가 통과하는지 확인하고 `quickstart.md`의 수동 검증 1을 실행
+  - 자동 테스트 81개 통과, 실제 세션에서 `/tooktak store`의 값 알려 주기와 거절 경로 확인함
+  - 남은 것: 화면에서 "만들기"를 골라 폴더를 만들고 설정에 저장하는 것, 다시 실행한 뒤 값이 유지되는 것 (사용자가 화면에서 확인해야 함)
 
 **Checkpoint**: 처음 설치한 사용자가 안내만 보고 연결을 마치는 상태
 
@@ -141,7 +143,7 @@
 - [ ] T037 [US3] `Filter.search`와 고르는 규칙을 `crates/tooktak-core/src/query.rs`에 구현 (`research.md` R11)
 - [ ] T038 [US3] `list`와 `trash`의 `--search` 옵션을 `crates/tooktak-cli/src/args.rs`, `crates/tooktak-cli/src/main.rs`에 구현하고 `specs/001-task-file-store/contracts/cli.md`의 두 명령 표에 추가
 - [ ] T039 [US3] `show`, `remove`, `restore`, `trash` 도구와 `list`의 `search` 입력을 `plugin/hooks/tools.ts`에 구현
-- [ ] T040 [US3] 스킬 문서의 "대화로 관리"와 "스킬이 시키지 않는 것" 부분을 `contracts/skill.md`대로 `plugin/skills/tooktak/SKILL.md`에 작성
+- [ ] T040 [US3] 스킬 문서의 "대화로 관리"와 "스킬이 시키지 않는 것" 부분을 `contracts/skill.md`대로 `plugin/skills/tasks/SKILL.md`에 작성
 - [ ] T041 [US3] `cargo test --workspace`와 `claude plugin test plugin`으로 T034~T036의 테스트가 통과하는지 확인하고 `quickstart.md`의 수동 검증 5를 실행
 
 **Checkpoint**: 모든 사용자 스토리가 각각 따로 동작하는 상태

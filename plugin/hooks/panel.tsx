@@ -1,6 +1,7 @@
 import type { EngineInterface, EventOf } from 'claude-code'
 
-import type { Connection, Status, TaskDetail, TaskSummary } from '../types'
+import type { Status, TaskDetail, TaskSummary } from '../types'
+import { guide } from './cli'
 import type { Config } from './cli'
 import {
   back,
@@ -19,22 +20,6 @@ const STATUS: Readonly<Record<Status, string>> = {
   doing: '진행 중',
   done: '완료',
   cancelled: '취소',
-}
-
-/** 연결 상태별 안내: 원인 한 줄과 해결 방법. */
-const HELP: Readonly<Record<Exclude<Connection, 'ready'>, readonly [string, string]>> = {
-  not_set: [
-    '저장 폴더를 지정하지 않음',
-    '플러그인 설정의 "저장 폴더"에 Tooktak 저장 폴더의 절대 경로를 넣으십시오.',
-  ],
-  missing: [
-    '저장 폴더를 찾을 수 없음',
-    '플러그인 설정의 "저장 폴더"가 가리키는 폴더가 있는지 확인하십시오.',
-  ],
-  no_cli: [
-    'tooktak 실행 파일을 실행할 수 없음',
-    'tooktak을 설치하거나 플러그인 설정의 "tooktak 실행 파일"에 절대 경로를 넣으십시오.',
-  ],
 }
 
 const SOURCE_LIMIT = 4000
@@ -66,7 +51,7 @@ export async function renderPanel(
   const state = await readPanel($)
 
   if (state.connection !== 'ready') {
-    const [cause, fix] = HELP[state.connection]
+    const { cause, fix } = guide(state.connection, config)
 
     return (
       <Box flexDirection="column">
