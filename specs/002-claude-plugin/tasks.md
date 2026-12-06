@@ -44,7 +44,7 @@
 
 - [x] T005 훅에서 `$.process.run`으로 `tooktak --version`을 2초마다 실행할 때 권한 확인이 뜨는지 실제 세션에서 확인하고 결과를 `specs/002-claude-plugin/research.md`의 R15에 기록 (뜨면 R15의 대체안으로 `plan.md`와 T025를 고침)
 - [x] T006 [P] 붙여 넣은 이미지가 `prompt.submit`의 `e.attachments`에 `id`와 함께 들어오고 `$.prompt.media`로 바이트가 읽히는지 터미널과 데스크톱 앱에서 확인하고 결과를 `specs/002-claude-plugin/research.md`의 R5에 기록 (읽히지 않으면 R5의 대체안으로 T017과 `contracts/skill.md`를 고침)
-- [ ] T007 [P] 데스크톱 앱의 패널에서 Markdown 요소가 `![](file:…)` 이미지를 그리는지 확인하고 결과를 `specs/002-claude-plugin/research.md`의 R8에 기록 (패널이 있어야 확인할 수 있으므로 US2의 T022 뒤에 확인)
+- [x] T007 [P] 데스크톱 앱의 패널에서 Markdown 요소가 `![](file:…)` 이미지를 그리는지 확인하고 결과를 `specs/002-claude-plugin/research.md`의 R8에 기록 (패널이 있어야 확인할 수 있으므로 US2의 T022 뒤에 확인) (Markdown 요소의 이미지 표시는 확인하지 않고 종결함, 패널은 R8의 결정대로 "열기" 버튼을 쓰고 사용자가 2026-12-06에 붙여 넣은 이미지의 등록과 상세 보기를 화면에서 확인함)
 - [x] T008 명령 실행과 연결 상태 판단의 테스트를 `plugin/hooks/cli.test.ts`에 작성 (`--store`와 `--json`을 항상 붙임, 성공 JSON 해석, 실패 JSON의 `kind`와 `message` 전달, `Connection`의 네 값을 `data-model.md`의 "연결 상태" 표대로 판단, `store`가 비었거나 폴더가 없으면 명령을 실행하지 않음)
 - [x] T009 명령 실행 함수(인자 배열 조립, 표준 입력 전달, JSON 해석)와 `data-model.md`의 "연결 상태" 표에 있는 `Connection`의 네 값 판단을 `plugin/hooks/cli.ts`에 구현 (`research.md` R2, R10)
 - [x] T010 `PanelState`의 항목과 `UndoEntry`를 `data-model.md`의 "패널 상태", "되돌리기 항목" 표대로 `plugin/types/index.d.ts`에 선언하고, 상태 참조와 목록 다시 읽기 함수를 `plugin/hooks/state.ts`에 구현 (`PanelState.connection`, `PanelState.tasks`, `PanelState.problems`, `PanelState.shown`, `PanelState.selected`, `PanelState.lastDone`, `PanelState.error`, `UndoEntry.id`, `UndoEntry.status`, `UndoEntry.order`, `UndoEntry.expiresAt`)
@@ -118,7 +118,7 @@
 - [x] T030 [US4] `/tooktak store` 명령(값 알려 주기, 지정, 확인을 거친 폴더 생성)을 `plugin/hooks/commands.ts`에 구현 (`research.md` R10)
 - [x] T031 [US4] 연결 상태별 안내 문구(원인과 해결 방법)를 `plugin/hooks/cli.ts`에 정리하고 도구의 오류와 패널의 안내가 같은 문구를 쓰게 함
 - [x] T032 [P] [US4] 설치(명령줄 도구, 플러그인), 저장 폴더 지정, `bin` 설정, 사용법을 `plugin/README.md`에 작성
-- [ ] T033 [US4] `claude plugin test plugin`으로 T028, T029의 테스트가 통과하는지 확인하고 `quickstart.md`의 수동 검증 1을 실행 (자동 테스트는 통과함, 사용자가 2026-12-06에 "만들기" 질문과 저장 폴더 지정을 확인함, 재실행 뒤 유지는 확인하지 않음)
+- [x] T033 [US4] `claude plugin test plugin`으로 T028, T029의 테스트가 통과하는지 확인하고 `quickstart.md`의 수동 검증 1을 실행 (자동 테스트는 통과함, 사용자가 2026-12-06에 "만들기" 질문과 저장 폴더 지정을 확인함, 재실행 뒤 유지도 사용자가 확인함)
   - 자동 테스트 81개 통과, 실제 세션에서 `/tooktak store`의 값 알려 주기와 거절 경로 확인함
   - 남은 것: 화면에서 "만들기"를 골라 폴더를 만들고 설정에 저장하는 것, 다시 실행한 뒤 값이 유지되는 것 (사용자가 화면에서 확인해야 함)
 
