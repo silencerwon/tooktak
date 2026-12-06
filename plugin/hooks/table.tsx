@@ -80,14 +80,20 @@ const Table: ClientModule<TableProps, State> = (props, surface) => {
     <Box flexDirection="column">
       <Box>
         <Box width={widths.handle} />
+        <Box width={widths.id}>
+          <Text bold>번호</Text>
+        </Box>
         <Box width={widths.status}>
           <Text bold>상태</Text>
         </Box>
         <Box flexGrow={1}>
-          <Text bold>할 일</Text>
+          <Text bold>{`할 일 ${props.total}`}</Text>
         </Box>
         <Box width={widths.due}>
           <Text bold>마감</Text>
+        </Box>
+        <Box width={widths.created}>
+          <Text bold>생성</Text>
         </Box>
       </Box>
       {rows.map((row, index) => {
@@ -97,7 +103,27 @@ const Table: ClientModule<TableProps, State> = (props, surface) => {
           state.over === index &&
           !isDragged &&
           !row.isRepeated
-        const title = `#${row.id} ${row.title}`
+        const dot = (
+          <Text color={row.dot ?? undefined} dimColor={row.dot === null}>
+            {'● '}
+          </Text>
+        )
+        const due = (
+          <Box width={widths.due}>
+            <Text
+              bold={row.isOverdue || row.isDueToday}
+              color={row.isOverdue ? 'red' : row.isDueToday ? 'yellow' : undefined}
+              dimColor={!row.isOverdue && !row.isDueToday}
+            >
+              {row.due}
+            </Text>
+          </Box>
+        )
+        const created = (
+          <Box width={widths.created}>
+            <Text dimColor>{row.created}</Text>
+          </Box>
+        )
 
         if (row.isRepeated) {
           const label =
@@ -107,17 +133,20 @@ const Table: ClientModule<TableProps, State> = (props, surface) => {
           return (
             <Box>
               <Box width={widths.handle} />
+              <Box width={widths.id}>
+                <Text color="yellow">{`#${row.id}`}</Text>
+              </Box>
               <Box width={widths.status}>
+                {dot}
                 <Text>{label}</Text>
               </Box>
               <Box flexGrow={1} flexShrink={1}>
                 <Text color="yellow" wrap="truncate-end">
-                  {`${title} (번호 중복)`}
+                  {`${row.title} (번호 중복)`}
                 </Text>
               </Box>
-              <Box width={widths.due}>
-                <Text color={row.isOverdue ? 'red' : undefined}>{row.due}</Text>
-              </Box>
+              {due}
+              {created}
             </Box>
           )
         }
@@ -129,7 +158,11 @@ const Table: ClientModule<TableProps, State> = (props, surface) => {
                 {isTarget ? '▶' : rows.length > 1 ? '⠿' : ' '}
               </Text>
             </Box>
+            <Box width={widths.id}>
+              <Text dimColor inverse={isDragged}>{`#${row.id}`}</Text>
+            </Box>
             <Box width={widths.status}>
+              {dot}
               <Select
                 key={`status-${row.id}`}
                 options={props.options}
@@ -151,18 +184,12 @@ const Table: ClientModule<TableProps, State> = (props, surface) => {
                 onPress={() => send({ kind: 'open', id: row.id })}
               >
                 <Text wrap="truncate-end" inverse={isDragged}>
-                  {title}
+                  {row.title}
                 </Text>
               </Button>
             </Box>
-            <Box width={widths.due}>
-              <Text
-                color={row.isOverdue ? 'red' : undefined}
-                dimColor={!row.isOverdue}
-              >
-                {row.due}
-              </Text>
-            </Box>
+            {due}
+            {created}
           </Box>
         )
       })}

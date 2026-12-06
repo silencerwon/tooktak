@@ -39,9 +39,15 @@ export type TableRow = {
   title: string
   status: Status
   order: number | null
-  /** 보여 줄 마감일. 없으면 빈 글. */
+  /** 보여 줄 마감일. 오늘과 내일은 "오늘", "내일"로 바꿈. 없으면 빈 글. */
   due: string
   isOverdue: boolean
+  /** 마감일이 오늘이고 기한이 지나지 않았는지. */
+  isDueToday: boolean
+  /** 보여 줄 생성일. */
+  created: string
+  /** 상태 표시 점의 색. null이면 흐리게 그림. */
+  dot: string | null
   /** 번호가 다른 할 일과 같은지. 참이면 상태 선택과 손잡이를 주지 않음. */
   isRepeated: boolean
 }
@@ -52,7 +58,15 @@ export type StatusOption = { value: Status; label: string }
 export type TableProps = {
   rows: TableRow[]
   options: StatusOption[]
-  widths: { handle: number; status: number; due: number }
+  /** 끝나지 않은 할 일의 수. 열의 이름 옆에 보여 줌. */
+  total: number
+  widths: {
+    handle: number
+    id: number
+    status: number
+    due: number
+    created: number
+  }
 }
 
 /** 화면 모듈이 hooks 모듈에 보내는 값. 받는 쪽에서 검증함. */

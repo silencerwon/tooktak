@@ -46,8 +46,8 @@ test('/tooktak이 패널을 열고 표의 행을 명령이 돌려준 순서대�
 
   // 패널을 여는 데 드는 명령은 list --all 한 번뿐임.
   expect(seen.runs).toEqual([LIST])
-  const rows = await ui.findAll({ type: 'Button', text: /^#\d+ / })
-  expect(texts(rows)).toEqual(['#3 할 일 3', '#1 할 일 1', '#2 할 일 2'])
+  const rows = await ui.findAll({ type: 'Button', text: /^할 일 \d+$/ })
+  expect(texts(rows)).toEqual(['할 일 3', '할 일 1', '할 일 2'])
   await ui.unmount()
 })
 
@@ -61,19 +61,30 @@ test('표: 열의 이름을 맨 위에 보여 주고 상태와 마감 칸의 너
   await $.command.run(OPEN)
   const ui = await $.ui.mount(PLAIN)
 
-  const heads = texts(await ui.findAll({ type: 'Text', text: /^(상태|할 일|마감)$/ }))
-  expect(heads).toEqual(['상태', '할 일', '마감'])
-  // 열의 이름 행과 할 일 세 행: 상태 칸 4개와 마감 칸 4개.
-  const cells = (await ui.findAll({ type: 'Box' })).filter(
-    box => box.props.width === 12,
+  const heads = texts(
+    await ui.findAll({ type: 'Text', text: /^(번호|상태|할 일 \d+|마감|생성)$/ }),
   )
-  expect(cells).toHaveLength(8)
+  expect(heads).toEqual(['번호', '상태', '할 일 3', '마감', '생성'])
+  // 열의 이름 행과 할 일 세 행: 번호(5), 상태(14), 마감(12), 생성(9) 칸이 4개씩.
+  const boxes = await ui.findAll({ type: 'Box' })
+  for (const width of [5, 14, 12, 9]) {
+    expect(boxes.filter(box => box.props.width === width)).toHaveLength(4)
+  }
+  // 번호와 생성일을 행마다 보여 줌.
+  expect(texts(await ui.findAll({ type: 'Text', text: /^#\d+$/ }))).toEqual([
+    '#1',
+    '#2',
+    '#3',
+  ])
+  expect(await ui.findAll({ type: 'Text', text: '12-05' })).toHaveLength(3)
   // 제목은 한 줄로 자름.
-  const titles = await ui.findAll({ type: 'Text', text: /^#\d+ / })
-  expect(titles.map(one => one.props.wrap)).toEqual([
-    'truncate-end',
-    'truncate-end',
-    'truncate-end',
+  const titles = (await ui.findAll({ type: 'Text' })).filter(
+    one => one.props.wrap === 'truncate-end',
+  )
+  expect(texts(titles)).toEqual([
+    '한글 제목',
+    'English title',
+    '아주 긴 제목 '.repeat(20),
   ])
   // 완료 버튼은 없음.
   expect(await ui.find({ key: 'done-1' })).toBeUndefined()
@@ -91,7 +102,10 @@ test('표: 마감은 올해면 월과 일만, 다른 해면 연도까지 보여 
   await $.command.run(OPEN)
   const ui = await $.ui.mount(PLAIN)
 
-  const dues = await ui.findAll({ type: 'Text', text: /^\d{2,4}-\d{2}/ })
+  // 생성일(12-05)은 뺌.
+  const dues = (
+    await ui.findAll({ type: 'Text', text: /^\d{2,4}-\d{2}/ })
+  ).filter(one => one.text !== '12-05')
   expect(texts(dues)).toEqual(['12-01', '12-11 14:00', '2027-03-14'])
   expect(dues.map(one => one.props.color)).toEqual(['red', undefined, undefined])
   await ui.unmount()
@@ -106,12 +120,12 @@ test('50개를 보여 주고 더 보기로 50개씩 늘림', READY, async ($, on
   await $.command.run(OPEN)
   const ui = await $.ui.mount(PLAIN)
 
-  expect(await ui.findAll({ type: 'Button', text: /^#\d+ / })).toHaveLength(50)
+  expect(await ui.findAll({ type: 'Button', text: /^할 일 \d+$/ })).toHaveLength(50)
   expect((await ui.find({ key: 'more' }))?.text).toContain('70')
   await ui.press({ key: 'more' })
-  expect(await ui.findAll({ type: 'Button', text: /^#\d+ / })).toHaveLength(100)
+  expect(await ui.findAll({ type: 'Button', text: /^할 일 \d+$/ })).toHaveLength(100)
   await ui.press({ key: 'more' })
-  expect(await ui.findAll({ type: 'Button', text: /^#\d+ / })).toHaveLength(120)
+  expect(await ui.findAll({ type: 'Button', text: /^할 일 \d+$/ })).toHaveLength(120)
   expect(await ui.find({ key: 'more' })).toBeUndefined()
   await ui.unmount()
 })
@@ -126,9 +140,9 @@ test('할 일 500개: 50개만 먼저 그리고 더 보기로 전부 봄', READY
   const ui = await $.ui.mount(PLAIN)
 
   expect(seen.runs).toEqual([LIST])
-  expect(await ui.findAll({ type: 'Button', text: /^#\d+ / })).toHaveLength(50)
+  expect(await ui.findAll({ type: 'Button', text: /^할 일 \d+$/ })).toHaveLength(50)
   for (let page = 0; page < 9; page += 1) await ui.press({ key: 'more' })
-  expect(await ui.findAll({ type: 'Button', text: /^#\d+ / })).toHaveLength(500)
+  expect(await ui.findAll({ type: 'Button', text: /^할 일 \d+$/ })).toHaveLength(500)
   expect(await ui.find({ key: 'status-500' })).toBeDefined()
   expect(await ui.find({ key: 'more' })).toBeUndefined()
   await ui.unmount()
@@ -176,8 +190,8 @@ test('번호가 같은 할 일은 둘 다 보여 주되 번호 중복을 알리�
   await $.command.run(OPEN)
   const ui = await $.ui.mount(PLAIN)
 
-  expect(await ui.find({ type: 'Text', text: '#2 원본 (번호 중복)' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: '#2 사본 (번호 중복)' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '원본 (번호 중복)' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '사본 (번호 중복)' })).toBeDefined()
   // 상태 선택 대신 상태의 이름을 글로 보여 줌.
   expect(await ui.find({ type: 'Text', text: '진행 중' })).toBeDefined()
   expect(await ui.find({ key: 'status-2' })).toBeUndefined()
@@ -333,8 +347,8 @@ test('상태 선택: 완료를 고르면 표에서 빠지고 끝난 할 일 영�
   await ui.select({ key: 'status-2', value: 'done' })
 
   expect(edits(seen)).toEqual([['edit', '2', '--status=done']])
-  const rows = texts(await ui.findAll({ type: 'Button', text: /^#\d+ / }))
-  expect(rows).toEqual(['#1 할 일 1', '#2 할 일 2', '#7 할 일 7'])
+  const rows = texts(await ui.findAll({ type: 'Button', text: /^할 일 \d+$/ }))
+  expect(rows).toEqual(['할 일 1', '할 일 2', '할 일 7'])
   expect((await ui.find({ key: 'status-2' }))?.props.value).toBe('done')
   // 기능 002의 되돌리기 줄은 나오지 않음.
   expect(await ui.find({ key: 'undo' })).toBeUndefined()
@@ -458,7 +472,7 @@ test('동작 도중에 바깥에서 목록이 바뀌면 명령을 그대로 실�
 
   // 순서를 다시 계산하는 것은 코어이고, 패널은 결과를 다시 읽기만 함.
   expect(seen.runs).toEqual([['edit', '7', '--order=2'], LIST])
-  expect(await ui.find({ type: 'Button', text: '#8 밖에서 추가' })).toBeDefined()
+  expect(await ui.find({ type: 'Button', text: '밖에서 추가' })).toBeDefined()
   expect(await ui.find({ key: 'status-5' })).toBeUndefined()
   expect(await ui.find({ key: 'up-8' })).toBeUndefined()
   expect(await ui.find({ key: 'up-7' })).toBeDefined()
@@ -480,15 +494,22 @@ test('끝난 할 일: 표 아래에 끝난 시각이 늦은 것부터 끝난 날
   await $.command.run(OPEN)
   const ui = await $.ui.mount(PLAIN)
 
-  expect(await ui.find({ type: 'Text', text: '끝난 할 일 (최근 3일)' })).toBeDefined()
-  const rows = texts(await ui.findAll({ type: 'Button', text: /^#\d+ / }))
+  expect(await ui.find({ type: 'Text', text: '끝난 할 일 2 · 최근 3일' })).toBeDefined()
+  const rows = texts(await ui.findAll({ type: 'Button', text: /^할 일 \d+$/ }))
   // 4일 전에 완료한 7번은 어느 영역에도 나오지 않음.
-  expect(rows).toEqual(['#1 할 일 1', '#6 할 일 6', '#5 할 일 5'])
+  expect(rows).toEqual(['할 일 1', '할 일 6', '할 일 5'])
   expect((await ui.find({ key: 'status-6' }))?.props.value).toBe('cancelled')
   expect((await ui.find({ key: 'status-5' }))?.props.value).toBe('done')
-  // 6번은 12-06 11:00에, 5번은 12-05 06:00에 끝남 (한국 시각 기준의 날짜는 화면의 시간대에 따름).
-  const dates = texts(await ui.findAll({ type: 'Text', text: /^12-0\d$/ }))
-  expect(dates).toHaveLength(2)
+  // 끝난 날은 기록된 시각의 날짜 부분: 6번은 12-06, 5번은 UTC로 적힌 12-04.
+  expect(await ui.findAll({ type: 'Text', text: '12-06' })).toHaveLength(1)
+  expect(await ui.findAll({ type: 'Text', text: '12-04' })).toHaveLength(1)
+  // 생성일은 세 행 모두 12-05.
+  expect(await ui.findAll({ type: 'Text', text: '12-05' })).toHaveLength(3)
+  // 끝난 할 일의 제목에는 취소선을 그음.
+  const struck = (await ui.findAll({ type: 'Text' })).filter(
+    one => one.props.strikethrough === true,
+  )
+  expect(texts(struck)).toEqual(['할 일 6', '할 일 5'])
   await ui.unmount()
 })
 
@@ -525,7 +546,7 @@ test('끝난 할 일: 끝나지 않은 할 일이 없어도 영역은 보여 줌
   const ui = await $.ui.mount(PANE)
 
   expect(await ui.find({ type: 'Text', text: '할 일이 없음' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: '끝난 할 일 (최근 3일)' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '끝난 할 일 1 · 최근 3일' })).toBeDefined()
   expect(await ui.find({ key: 'status-5' })).toBeDefined()
   await ui.unmount()
 })
@@ -570,11 +591,11 @@ test('끝난 할 일: 50개를 보여 주고 더 보기로 나머지를 보여 �
   await $.command.run(OPEN)
   const ui = await $.ui.mount(PLAIN)
 
-  expect(await ui.findAll({ type: 'Button', text: /^#1\d\d / })).toHaveLength(50)
+  expect(await ui.findAll({ type: 'Button', text: /^할 일 1\d\d$/ })).toHaveLength(50)
   expect((await ui.find({ key: 'more-finished' }))?.text).toContain('1개')
   expect(await ui.find({ key: 'more' })).toBeUndefined()
   await ui.press({ key: 'more-finished' })
-  expect(await ui.findAll({ type: 'Button', text: /^#1\d\d / })).toHaveLength(51)
+  expect(await ui.findAll({ type: 'Button', text: /^할 일 1\d\d$/ })).toHaveLength(51)
   expect(await ui.find({ key: 'more-finished' })).toBeUndefined()
   await ui.unmount()
 })
@@ -598,7 +619,7 @@ test('패널을 연 뒤 2초마다 목록을 다시 읽어 바깥의 변경을 �
   await clock.advance(4_000)
 
   expect(seen.runs).toEqual([LIST, LIST])
-  expect(await ui.find({ type: 'Button', text: '#2 밖에서 추가' })).toBeDefined()
+  expect(await ui.find({ type: 'Button', text: '밖에서 추가' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -840,5 +861,162 @@ test('화면 모듈이 보낸 값: 지금의 표와 맞지 않으면 실행하�
     expect(seen.runs).toEqual([LIST])
   }
   expect(await ui.find({ key: 'back' })).toBeUndefined()
+  await ui.unmount()
+})
+
+// ---------------------------------------------------------------------------
+// 꾸밈: 요약 줄, 상태 표시 점, 오늘과 내일, 카드
+// ---------------------------------------------------------------------------
+
+test('요약 줄: 남은 일, 오늘 마감, 기한 지남의 수와 최근에 끝낸 수를 보여 줌', READY, async ($, on) => {
+  world(on, [
+    task(1, 1, { due: '2026-12-01', overdue: true }),
+    task(2, 2, { due: '2026-12-06' }),
+    task(3, 3, { due: '2026-12-06T09:00:00+09:00', overdue: true }),
+    task(4, 4),
+    done(8, HOUR),
+    cancelled(9, HOUR),
+  ])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: '남은 일 4' })).toBeDefined()
+  const today = await ui.find({ type: 'Text', text: '오늘 마감 1' })
+  expect(today?.props.color).toBe('yellow')
+  const late = await ui.find({ type: 'Text', text: '기한 지남 2' })
+  expect(late?.props.color).toBe('red')
+  // 취소한 할 일은 끝낸 수에 넣지 않음.
+  // 끝낸 일 1개와 남은 일 4개: 막대 16칸 가운데 3칸을 채움.
+  expect(await ui.find({ type: 'Text', text: ' 최근 3일 1개 끝냄' })).toBeDefined()
+  const bar = await ui.findAll({ type: 'Text', text: /^━+$/ })
+  expect(bar.map(one => one.text.length)).toEqual([3, 13])
+  expect(bar.map(one => one.props.color)).toEqual(['green', undefined])
+  await ui.unmount()
+})
+
+test('요약 줄: 해당하는 할 일이 없는 항목과 진행 막대는 보여 주지 않음', READY, async ($, on) => {
+  world(on, [task(1, 1), cancelled(9, HOUR)])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: '남은 일 1' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /오늘 마감/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /기한 지남/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /끝냄/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('마감: 오늘과 내일은 날짜 대신 이름으로 보여 주고 오늘 마감은 노랗게 그림', READY, async ($, on) => {
+  world(on, [
+    task(1, 1, { due: '2026-12-06' }),
+    task(2, 2, { due: '2026-12-06T18:00:00+09:00' }),
+    task(3, 3, { due: '2026-12-07' }),
+    task(4, 4, { due: '2026-12-06T09:00:00+09:00', overdue: true }),
+  ])
+
+  await $.command.run(OPEN)
+  for (const mount of [PLAIN, PANE]) {
+    const ui = await $.ui.mount(mount)
+    const inside = mount === PANE ? { in: 'table' } : {}
+    const dues = await ui.findAll({ type: 'Text', text: /^(오늘|내일)( \d\d:\d\d)?$/, ...inside })
+    expect(texts(dues)).toEqual(['오늘', '오늘 18:00', '내일', '오늘 09:00'])
+    expect(dues.map(one => one.props.color)).toEqual([
+      'yellow',
+      'yellow',
+      undefined,
+      'red',
+    ])
+    await ui.unmount()
+  }
+})
+
+test('상태 표시 점: 미분류는 노란색, 진행 중은 파란색, 완료는 초록색, 그 밖은 흐리게 그림', READY, async ($, on) => {
+  world(on, [
+    task(1, 1, { status: 'inbox' }),
+    task(2, 2),
+    task(3, 3, { status: 'doing' }),
+    done(8, HOUR),
+    cancelled(9, 2 * HOUR),
+  ])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PLAIN)
+
+  const dots = await ui.findAll({ type: 'Text', text: '● ' })
+  expect(dots.map(one => one.props.color)).toEqual([
+    'yellow',
+    undefined,
+    'blue',
+    'green',
+    undefined,
+  ])
+  expect(dots.map(one => one.props.dimColor)).toEqual([
+    false,
+    true,
+    false,
+    false,
+    true,
+  ])
+  await ui.unmount()
+})
+
+test('카드: 표와 끝난 할 일 영역을 둥근 테두리로 각각 감쌈', READY, async ($, on) => {
+  world(on, [task(1, 1), done(8, HOUR)])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+
+  const cards = (await ui.findAll({ type: 'Box' })).filter(
+    box => box.props.borderStyle === 'round',
+  )
+  expect(cards).toHaveLength(2)
+  // 끝난 할 일 영역에도 번호와 생성일을 보여 줌.
+  expect(await ui.find({ type: 'Text', text: '#8' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '끝난 날' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('상세 보기: 항목을 카드로 묶고 오늘 마감과 끝난 할 일을 구분해서 그림', READY, async ($, on) => {
+  const seen = world(on, [
+    task(3, 1, {
+      title: '치과 예약',
+      due: '2026-12-06',
+      detail: '오전 시간으로 요청\n',
+      links: ['https://example.com/a', 'https://example.com/b'],
+      attachments: [{ path: 'attachments/0003/a.png', exists: true }],
+      source_text: '원문',
+    }),
+    done(8, HOUR, { title: '끝낸 일' }),
+  ])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PLAIN)
+  await ui.press({ key: 'open-3' })
+
+  // 기본 정보, 상세, 원문 링크, 첨부 파일, 원문 텍스트.
+  const cards = (await ui.findAll({ type: 'Box' })).filter(
+    box => box.props.borderStyle === 'round',
+  )
+  expect(cards).toHaveLength(5)
+  for (const name of ['상태', '마감', '순서', '생성', '수정']) {
+    expect(await ui.find({ type: 'Text', text: name })).toBeDefined()
+  }
+  expect(await ui.find({ type: 'Text', text: '완료' })).toBeUndefined()
+  const due = await ui.find({ type: 'Text', text: '2026-12-06 · 오늘' })
+  expect(due?.props.color).toBe('yellow')
+  expect(await ui.find({ type: 'Text', text: '원문 링크 2' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '첨부 파일 1' })).toBeDefined()
+  const title = await ui.find({ type: 'Text', text: '#3 치과 예약' })
+  expect(title?.props.strikethrough).toBeFalsy()
+
+  await ui.press({ key: 'back' })
+  seen.runs.length = 0
+  await ui.press({ key: 'open-8' })
+  const ended = await ui.find({ type: 'Text', text: '#8 끝낸 일' })
+  expect(ended?.props.strikethrough).toBe(true)
+  // 완료한 할 일에는 완료 시각을 보여 줌.
+  expect(await ui.find({ type: 'Text', text: '완료' })).toBeDefined()
   await ui.unmount()
 })

@@ -23,13 +23,22 @@ test('화면 모듈: 열의 이름과 행을 그리고 상태 선택과 제목 �
   const ui = await $.ui.mount(PANE)
 
   const heads = texts(
-    await ui.findAll({ type: 'Text', text: /^(상태|할 일|마감)$/, in: IN }),
+    (await ui.findAll({ type: 'Text', in: IN })).filter(
+      one => one.props.bold === true && one.props.color === undefined,
+    ),
   )
-  expect(heads).toEqual(['상태', '할 일', '마감'])
+  expect(heads).toEqual(['번호', '상태', '할 일 2', '마감', '생성'])
+  expect(texts(await ui.findAll({ type: 'Text', text: /^#\d+$/, in: IN }))).toEqual([
+    '#5',
+    '#6',
+  ])
+  expect(await ui.findAll({ type: 'Text', text: '12-05', in: IN })).toHaveLength(2)
   expect((await ui.find({ key: 'status-5', in: IN }))?.props.value).toBe('todo')
   expect((await ui.find({ key: 'status-6', in: IN }))?.props.value).toBe('doing')
-  const titles = await ui.findAll({ type: 'Text', text: /^#\d+ /, in: IN })
-  expect(titles.map(one => one.props.wrap)).toEqual(['truncate-end', 'truncate-end'])
+  const titles = (await ui.findAll({ type: 'Text', in: IN })).filter(
+    one => one.props.wrap === 'truncate-end',
+  )
+  expect(titles).toHaveLength(2)
   const due = await ui.find({ type: 'Text', text: '12-01', in: IN })
   expect(due?.props.color).toBe('red')
   // 끌 수 있는 행에는 손잡이를 보여 줌.
@@ -140,7 +149,7 @@ test('드래그: 끄는 동안 놓일 행을 표시하고 놓으면 표시를 �
   await ui.pointer(point('down', HANDLE, rowY(2)))
   // 누른 직후에는 끄는 행만 강조함.
   expect(await ui.find({ type: 'Text', text: '▶', in: IN })).toBeUndefined()
-  const held = await ui.find({ type: 'Text', text: '#7 할 일 7', in: IN })
+  const held = await ui.find({ type: 'Text', text: '할 일 7', in: IN })
   expect(held?.props.inverse).toBe(true)
 
   await ui.pointer(point('move', HANDLE, rowY(0)))
@@ -166,18 +175,18 @@ test('드래그: 끄는 동안 바깥에서 목록이 바뀌어도 행이 움직
   // 끄는 도중에 터미널에서 9번을 맨 앞에 넣음.
   seen.tasks = [task(9, 1), task(5, 2), task(6, 3), task(7, 4)]
   await clock.advance(2_000)
-  expect(texts(await ui.findAll({ type: 'Text', text: /^#\d+ /, in: IN }))).toEqual(['#5 할 일 5', '#6 할 일 6', '#7 할 일 7'])
+  expect(texts(await ui.findAll({ type: 'Button', text: /^할 일 \d$/, in: IN }))).toEqual(['할 일 5', '할 일 6', '할 일 7'])
 
   seen.runs.length = 0
   await ui.pointer(point('up', HANDLE, rowY(0)))
 
   // 누를 때 보던 행(5번)의 지금 순서로 옮김.
   expect(seen.runs).toEqual([['edit', '7', '--order=2'], LIST])
-  expect(texts(await ui.findAll({ type: 'Text', text: /^#\d+ /, in: IN }))).toEqual([
-    '#9 할 일 9',
-    '#5 할 일 5',
-    '#6 할 일 6',
-    '#7 할 일 7',
+  expect(texts(await ui.findAll({ type: 'Button', text: /^할 일 \d$/, in: IN }))).toEqual([
+    '할 일 9',
+    '할 일 5',
+    '할 일 6',
+    '할 일 7',
   ])
   await ui.unmount()
 })
@@ -225,7 +234,7 @@ test('드래그: 끝나지 않은 할 일이 하나뿐이면 손잡이를 보여
 
   seen.runs.length = 0
   await ui.pointer(point('down', HANDLE, rowY(0)))
-  const title = await ui.find({ type: 'Text', text: '#5 할 일 5', in: IN })
+  const title = await ui.find({ type: 'Text', text: '할 일 5', in: IN })
   expect(title?.props.inverse).toBeFalsy()
   await ui.pointer(point('up', HANDLE, rowY(0)))
 
