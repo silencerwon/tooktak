@@ -1,5 +1,6 @@
 //! Human-readable and JSON output. See `contracts/cli.md`.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use serde_json::{Value, json};
@@ -8,6 +9,9 @@ use tooktak_core::{
     Conflict, Due, Problem, ProblemKind, Reconciled, Store, StoredTask, Timestamp, attach,
     conflicts, query,
 };
+use tooktak_drive::record::{self, Record, Status};
+
+use crate::sync_cmd::{Connection, SyncReport};
 
 /// What a successful command produced.
 pub enum Outcome {
@@ -25,6 +29,10 @@ pub enum Outcome {
     ConflictRestored(StoredTask, Option<String>),
     /// The names of the deleted copies.
     ConflictsRemoved(Vec<String>),
+    Synced(Box<SyncReport>),
+    SyncStatus,
+    Connected(Box<Connection>),
+    Disconnected,
 }
 
 /// What a command reports besides its own result.
@@ -34,11 +42,29 @@ pub struct Extras {
     reconciled: Vec<(Value, String)>,
     /// Other tasks that had the number the command was given.
     also: Vec<(u32, String)>,
+    /// The state of synchronization, for the commands that show it.
+    sync: Option<Status>,
+    /// Remote attachment files that have not arrived yet.
+    pending: BTreeSet<String>,
 }
 
 impl Extras {
-    pub fn collect(store: &Store, also: Vec<(u32, String)>) -> Extras {
-        let events = store.take_reconciled();
+    pub fn collect(store: &Store, outcome: &mut Outcome, also: Vec<(u32, String)>) -> Extras {
+        // A synchronization took what reconciliation did out of the store already.
+        let mut events = match outcome {
+            Outcome::Synced(report) => std::mem::take(&mut report.out.reconciled),
+            Outcome::Connected(connection) => std::mem::take(&mut connection.report.out.reconciled),
+            _ => Vec::new(),
+        };
+        events.extend(store.take_reconciled());
+        let shows_sync = matches!(
+            outcome,
+            Outcome::Listed(_) | Outcome::SyncStatus | Outcome::Synced(_) | Outcome::Connected(_)
+        );
+        let sync = shows_sync.then(|| record::status(store));
+        let pending = Record::load(store.root())
+            .map(|record| record.pending)
+            .unwrap_or_default();
         // Archived copies are reported by the names `tooktak conflicts` shows.
         let archive = if events
             .iter()
@@ -81,7 +107,12 @@ impl Extras {
                 ),
             })
             .collect();
-        Extras { reconciled, also }
+        Extras {
+            reconciled,
+            also,
+            sync,
+            pending,
+        }
     }
 }
 
@@ -92,6 +123,16 @@ impl Outcome {
             Outcome::Removed(_) | Outcome::Trashed(_) => true,
             Outcome::ConflictRestored(stored, _) => stored.task.trashed.is_some(),
             _ => false,
+        }
+    }
+
+    /// A synchronization that left files behind ends with 1 although it reports its counts.
+    pub fn exit_code(&self) -> u8 {
+        let failed = |report: &SyncReport| report.out.error.is_some();
+        match self {
+            Outcome::Synced(report) if failed(report) => 1,
+            Outcome::Connected(connection) if failed(&connection.report) => 1,
+            _ => 0,
         }
     }
 }
@@ -129,6 +170,7 @@ impl From<tooktak_core::Error> for Failure {
 struct Files<'a> {
     root: &'a Path,
     in_trash: bool,
+    pending: &'a BTreeSet<String>,
 }
 
 impl Files<'_> {
@@ -144,6 +186,11 @@ impl Files<'_> {
         attach::exists(self.root, &self.locate(path))
     }
 
+    /// True when the file is not here but is known to be on the remote side (FR-025).
+    fn pending(&self, path: &str) -> bool {
+        !self.exists(path) && self.pending.contains(&self.locate(path))
+    }
+
     fn source_text(&self, stored: &StoredTask) -> Option<String> {
         let path = stored.task.source_text.as_ref()?;
         attach::read_source(self.root, &self.locate(path))
@@ -155,7 +202,7 @@ fn task_json(stored: &StoredTask, files: Files, now: Timestamp, full: bool) -> V
     let attachments: Vec<Value> = task
         .attachments
         .iter()
-        .map(|path| json!({ "path": path, "exists": files.exists(path) }))
+        .map(|path| json!({ "path": path, "exists": files.exists(path), "pending": files.pending(path) }))
         .collect();
     let mut value = json!({
         "id": task.id,
@@ -198,6 +245,103 @@ fn differs(conflict: &Conflict) -> Vec<&'static str> {
         .as_ref()
         .map(|current| conflicts::differing(&conflict.task, &current.task))
         .unwrap_or_default()
+}
+
+/// The `sync` object of `list` and `sync status`. A store that is not connected has only
+/// `connected` and `conflicts`.
+fn status_json(status: &Status) -> Value {
+    if !status.connected {
+        return json!({ "connected": false, "conflicts": status.conflicts });
+    }
+    let error = status
+        .last_error
+        .as_ref()
+        .map(|error| json!({ "kind": error.kind, "message": error.message, "at": error.at }));
+    json!({
+        "connected": true,
+        "last_sync": status.last_sync,
+        "last_error": error,
+        "to_upload": status.to_upload,
+        "pending_attachments": status.pending_attachments,
+        "conflicts": status.conflicts,
+    })
+}
+
+fn report_json(report: &SyncReport) -> Value {
+    let out = &report.out;
+    json!({
+        "uploaded": out.uploaded,
+        "downloaded": out.downloaded,
+        "removed_local": out.removed_local,
+        "removed_remote": out.removed_remote,
+        "kept_both": out.kept_both,
+        "failed": out.failed,
+        "to_upload": out.to_upload,
+        "duration_ms": report.duration_ms as u64,
+        "dry_run": report.dry_run,
+    })
+}
+
+fn report_text(report: &SyncReport) -> String {
+    let out = &report.out;
+    let verb = if report.dry_run {
+        "동기화하면 할 일"
+    } else {
+        "동기화함"
+    };
+    format!(
+        "{verb}: 올림 {}, 받음 {}, 로컬에서 지움 {}, Drive에서 지움 {}, 양쪽을 남김 {} ({:.1}초)",
+        out.uploaded,
+        out.downloaded,
+        out.removed_local,
+        out.removed_remote,
+        out.kept_both,
+        report.duration_ms as f64 / 1000.0
+    )
+}
+
+fn status_text(status: &Status, now: Timestamp) -> String {
+    if !status.connected {
+        return format!(
+            "연결: 연결하지 않음 (tooktak sync connect)\n충돌 보관함: {}",
+            status.conflicts
+        );
+    }
+    let when = |text: &str| {
+        tooktak_core::model::parse_timestamp(text).map_or(text.to_string(), |at| local(at, now))
+    };
+    let lines = [
+        "연결: 연결됨".to_string(),
+        format!(
+            "마지막 동기화: {}",
+            status.last_sync.as_deref().map_or("없음".to_string(), when)
+        ),
+        format!(
+            "마지막 오류: {}",
+            status
+                .last_error
+                .as_ref()
+                .map_or("없음".to_string(), |error| format!(
+                    "{} ({})",
+                    error.message,
+                    when(&error.at)
+                ))
+        ),
+        format!("올릴 변경: {}", status.to_upload),
+        format!("받지 못한 첨부 파일: {}", status.pending_attachments),
+        format!("충돌 보관함: {}", status.conflicts),
+    ];
+    lines.join("\n")
+}
+
+/// Tells about files a synchronization could not transfer.
+fn report_failure(report: &SyncReport) -> Option<(&'static str, String)> {
+    let error = report.out.error.as_ref()?;
+    let message = format!(
+        "{}개 파일을 처리하지 못함: {error} (올리지 못한 변경 {}개)",
+        report.out.failed, report.out.to_upload
+    );
+    Some((error.kind(), message))
 }
 
 fn problems_json(problems: &[Problem]) -> Value {
@@ -253,6 +397,8 @@ fn show_text(stored: &StoredTask, files: Files, now: Timestamp) -> String {
     for path in &task.attachments {
         let missing = if files.exists(path) {
             ""
+        } else if files.pending(path) {
+            " (아직 받지 못함)"
         } else {
             " (파일 없음)"
         };
@@ -311,9 +457,22 @@ pub fn success(
     let files = Files {
         root,
         in_trash: outcome.in_trash(),
+        pending: &extras.pending,
     };
+    let report = match outcome {
+        Outcome::Synced(report) => Some(&**report),
+        Outcome::Connected(connection) => Some(&connection.report),
+        _ => None,
+    };
+    let failed = report.and_then(report_failure);
     if json_mode {
-        let mut value = json!({ "ok": true, "problems": problems_json(problems) });
+        let mut value = json!({ "ok": failed.is_none(), "problems": problems_json(problems) });
+        if let Some((kind, message)) = &failed {
+            value["error"] = json!({ "kind": kind, "message": message });
+        }
+        if let Some(report) = report {
+            value["problems"] = problems_json(&report.out.problems);
+        }
         value["reconciled"] = extras
             .reconciled
             .iter()
@@ -343,7 +502,20 @@ pub fn success(
                     .iter()
                     .map(|stored| task_json(stored, files, now, false))
                     .collect();
+                if let Some(status) = &extras.sync {
+                    value["sync"] = status_json(status);
+                }
             }
+            Outcome::Synced(report) => value["sync"] = report_json(report),
+            Outcome::Connected(connection) => {
+                value["sync"] = report_json(&connection.report);
+                value["folder"] = json!(connection.folder);
+                value["folders_with_this_name"] = json!(connection.same_name);
+            }
+            Outcome::SyncStatus => {
+                value["sync"] = extras.sync.as_ref().map_or(Value::Null, status_json);
+            }
+            Outcome::Disconnected => value["disconnected"] = json!(true),
             Outcome::Conflicts(all) => {
                 value["conflicts"] = all.iter().map(conflict_json).collect();
             }
@@ -427,6 +599,32 @@ pub fn success(
                 names.join(", ")
             );
         }
+        Outcome::Synced(report) => println!("{}", report_text(report)),
+        Outcome::Connected(connection) => {
+            println!("연결함: {}", connection.folder);
+            if connection.same_name > 1 {
+                println!(
+                    "이름이 같은 폴더가 {}개 보임: 가장 먼저 만든 폴더를 씀",
+                    connection.same_name
+                );
+            }
+            println!("{}", report_text(&connection.report));
+        }
+        Outcome::SyncStatus => {
+            if let Some(status) = &extras.sync {
+                println!("{}", status_text(status, now));
+            }
+        }
+        Outcome::Disconnected => println!("연결을 끊음: 할 일 파일과 Drive의 파일은 그대로 둠"),
+    }
+    if let Some((_, message)) = &failed {
+        eprintln!("오류: {message}");
+    }
+    for problem in report
+        .map(|report| report.out.problems.as_slice())
+        .unwrap_or_default()
+    {
+        eprintln!("{}", problem_text(problem));
     }
     for (_, line) in &extras.reconciled {
         eprintln!("정리: {line}");

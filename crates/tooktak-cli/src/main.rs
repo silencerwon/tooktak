@@ -2,6 +2,7 @@
 
 mod args;
 mod output;
+mod sync_cmd;
 
 use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
@@ -10,7 +11,7 @@ use std::process::ExitCode;
 use clap::Parser;
 use tooktak_core::{Filter, NewTask, Problem, Store, TaskEdit, Timestamp, query, validate};
 
-use args::{Cli, Command, ConflictAction};
+use args::{Cli, Command, ConflictAction, SyncAction};
 use output::{Failure, Outcome};
 
 struct Done {
@@ -280,6 +281,30 @@ fn run(cli: Cli, now: Timestamp) -> Result<Done, Failure> {
             };
             Ok(Done::new(outcome, Vec::new(), store))
         }
+        Command::Sync { action, dry_run } => {
+            let store = Store::open(&root)?;
+            let outcome = match action {
+                None => Outcome::Synced(Box::new(sync_cmd::sync_now(&store, now, dry_run)?)),
+                Some(SyncAction::Status) => {
+                    // Reconciliation runs first, as it does for every command.
+                    store.load()?;
+                    Outcome::SyncStatus
+                }
+                Some(SyncAction::Connect {
+                    folder,
+                    no_browser,
+                    yes,
+                    local_dir,
+                }) => Outcome::Connected(Box::new(sync_cmd::connect(
+                    &store, now, folder, no_browser, yes, local_dir,
+                )?)),
+                Some(SyncAction::Disconnect { forget_client }) => {
+                    sync_cmd::disconnect(&store, forget_client)?;
+                    Outcome::Disconnected
+                }
+            };
+            Ok(Done::new(outcome, Vec::new(), store))
+        }
     }
 }
 
@@ -288,8 +313,9 @@ fn main() -> ExitCode {
     let json_mode = cli.json;
     let now = chrono::Local::now().fixed_offset();
     match run(cli, now) {
-        Ok(done) => {
-            let extras = output::Extras::collect(&done.store, done.also);
+        Ok(mut done) => {
+            let extras = output::Extras::collect(&done.store, &mut done.outcome, done.also);
+            let exit = done.outcome.exit_code();
             output::success(
                 json_mode,
                 &done.outcome,
@@ -298,7 +324,7 @@ fn main() -> ExitCode {
                 done.store.root(),
                 now,
             );
-            ExitCode::SUCCESS
+            ExitCode::from(exit)
         }
         Err(failure) => {
             output::failure(json_mode, &failure);

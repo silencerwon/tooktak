@@ -70,7 +70,14 @@ fn every_row_of_the_table() {
         hash: hash.into(),
         side: format!("tasks/0001-a.sync-{hash}.md"),
     };
-    let cases: Vec<(&str, Option<&str>, Option<&str>, Option<&str>, Vec<Action>)> = vec![
+    type Case<'a> = (
+        &'a str,
+        Option<&'a str>,
+        Option<&'a str>,
+        Option<&'a str>,
+        Vec<Action>,
+    );
+    let cases: Vec<Case> = vec![
         (
             "same on both sides",
             Some("x"),

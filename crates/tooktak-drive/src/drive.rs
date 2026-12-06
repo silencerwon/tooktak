@@ -94,6 +94,17 @@ pub fn paths<'a>(
     (files, folders)
 }
 
+/// True when the path is inside a folder the Google Drive desktop app synchronizes. A store
+/// folder there would be synchronized twice, by that app and by Tooktak (FR-054).
+pub fn in_drive_app_folder(path: &std::path::Path) -> bool {
+    let text = path.to_string_lossy();
+    text.contains("/Library/CloudStorage/GoogleDrive-")
+        || path.components().any(|part| {
+            let name = part.as_os_str().to_string_lossy();
+            name == "Google Drive" || name == "GoogleDrive" || name == "Google 드라이브"
+        })
+}
+
 pub struct Drive {
     agent: ureq::Agent,
     token: String,

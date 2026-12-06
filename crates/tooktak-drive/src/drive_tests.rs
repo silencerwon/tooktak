@@ -83,3 +83,22 @@ fn the_upload_body_holds_the_metadata_and_the_content() {
         "--B\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{\"name\":\"a.md\"}\r\n--B\r\nContent-Type: application/octet-stream\r\n\r\ncontent\r\n--B--\r\n"
     );
 }
+
+#[test]
+fn folders_of_the_drive_desktop_app_are_recognized() {
+    use std::path::Path;
+    for path in [
+        "/Users/me/Library/CloudStorage/GoogleDrive-me@example.com/My Drive/tooktak",
+        "/Users/me/Google Drive/tooktak",
+        "/Volumes/GoogleDrive/My Drive/tooktak",
+    ] {
+        assert!(in_drive_app_folder(Path::new(path)), "{path}");
+    }
+    for path in [
+        "/Users/me/tooktak",
+        "/Users/me/Library/CloudStorage/Dropbox/tooktak",
+        "/Users/me/Google Drive Notes/x",
+    ] {
+        assert!(!in_drive_app_folder(Path::new(path)), "{path}");
+    }
+}

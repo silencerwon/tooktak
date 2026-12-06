@@ -1,6 +1,7 @@
 //! Google Drive transport for Tooktak: sign-in, file transfer and the per-device record of
 //! the last synchronization. What to transfer is decided by `tooktak_core::syncplan`.
 
+pub mod dir;
 pub mod drive;
 pub mod error;
 pub mod oauth;

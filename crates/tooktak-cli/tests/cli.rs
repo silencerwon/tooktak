@@ -20,6 +20,8 @@ impl Env {
     fn run(&self, args: &[&str]) -> Output {
         Command::new(env!("CARGO_BIN_EXE_tooktak"))
             .env("TOOKTAK_STORE", &self.store)
+            // The per-device sync record stays inside the test folder.
+            .env("TOOKTAK_STATE_DIR", self.store.with_file_name("state"))
             .env("TZ", "Asia/Seoul")
             .args(args)
             .output()
@@ -420,7 +422,7 @@ fn us3_s1_s2_s3_sources_are_kept_with_the_task() {
     );
     assert_eq!(
         task["attachments"],
-        serde_json::json!([{ "path": att(&env, 1, "capture.png"), "exists": true }])
+        serde_json::json!([{ "path": att(&env, 1, "capture.png"), "exists": true, "pending": false }])
     );
     assert_eq!(task["source_text"], source);
     assert_eq!(
@@ -1090,4 +1092,219 @@ fn f004_remove_records_the_time_and_restore_drops_it() {
     assert!(trashed.contains("\ntrashed: "));
     env.ok(&["restore", "1"]);
     assert_eq!(text_of(&env.task_files()[0]), before);
+}
+
+/// A folder on this machine that stands in for Google Drive.
+fn remote(env: &Env) -> String {
+    env.store
+        .with_file_name("remote")
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn connect(env: &Env, remote: &str) -> Value {
+    env.ok(&["sync", "connect", "--local-dir", remote])
+}
+
+#[test]
+fn f004_us5_sync_needs_a_connection() {
+    let env = Env::new();
+    env.ok(&["add", "하나"]);
+    for args in [&["sync"][..], &["sync", "--dry-run"]] {
+        let (code, value) = env.json(args);
+        assert_eq!(code, 1);
+        assert_eq!(value["error"]["kind"], "NotConnected");
+    }
+    let listed = env.ok(&["list"]);
+    assert_eq!(
+        listed["sync"],
+        serde_json::json!({ "connected": false, "conflicts": 0 })
+    );
+    assert_eq!(env.ok(&["sync", "status"])["sync"]["connected"], false);
+}
+
+#[test]
+fn f004_us5_two_stores_agree_through_one_remote_folder() {
+    let (mac, phone) = (Env::new(), Env::new());
+    let shared = remote(&mac);
+    mac.ok(&["add", "Mac에서 등록"]);
+    let connected = connect(&mac, &shared);
+    assert_eq!(connected["sync"]["uploaded"], 1);
+
+    phone.ok(&["add", "휴대폰에서 등록"]);
+    let joined = connect(&phone, &shared);
+    assert_eq!(joined["sync"]["downloaded"], 1);
+    assert_eq!(joined["reconciled"][0]["kind"], "renumbered");
+
+    let synced = mac.ok(&["sync"]);
+    assert_eq!(synced["sync"]["failed"], 0);
+    assert!(synced["sync"]["duration_ms"].is_u64());
+    let titles = |env: &Env| -> Vec<(u64, String)> {
+        env.ok(&["list"])["tasks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|task| {
+                (
+                    task["id"].as_u64().unwrap(),
+                    task["title"].as_str().unwrap().to_string(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(titles(&mac), titles(&phone));
+    assert_eq!(titles(&mac).len(), 2);
+
+    let quiet = mac.ok(&["sync"]);
+    assert_eq!(
+        (&quiet["sync"]["uploaded"], &quiet["sync"]["downloaded"]),
+        (&serde_json::json!(0), &serde_json::json!(0))
+    );
+}
+
+#[test]
+fn f004_us5_a_dry_run_counts_and_changes_nothing() {
+    let env = Env::new();
+    env.ok(&["add", "하나"]);
+    let shared = remote(&env);
+    connect(&env, &shared);
+    env.ok(&["add", "둘"]);
+    let planned = env.ok(&["sync", "--dry-run"]);
+    assert_eq!(planned["sync"]["uploaded"], 1);
+    assert_eq!(planned["sync"]["dry_run"], true);
+    assert_eq!(
+        std::fs::read_dir(Path::new(&shared).join("tasks"))
+            .unwrap()
+            .count(),
+        1
+    );
+    assert_eq!(env.ok(&["sync", "status"])["sync"]["to_upload"], 1);
+}
+
+#[test]
+fn f004_us5_connecting_inside_the_drive_app_folder_asks_first() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = dir
+        .path()
+        .join("Library/CloudStorage/GoogleDrive-me@example.com/My Drive/store");
+    let env = Env { _dir: dir, store };
+    env.ok(&["add", "하나"]);
+    let shared = remote(&env);
+    let (code, value) = env.json(&["sync", "connect", "--local-dir", &shared]);
+    assert_eq!(code, 2);
+    assert_eq!(value["error"]["kind"], "ConfirmationRequired");
+    assert_eq!(env.ok(&["sync", "status"])["sync"]["connected"], false);
+    let connected = env.ok(&["sync", "connect", "--local-dir", &shared, "--yes"]);
+    assert_eq!(connected["sync"]["uploaded"], 1);
+}
+
+#[test]
+fn f004_us5_disconnect_keeps_the_files() {
+    let env = Env::new();
+    env.ok(&["add", "하나"]);
+    let shared = remote(&env);
+    connect(&env, &shared);
+    assert_eq!(env.ok(&["sync", "disconnect"])["disconnected"], true);
+    assert_eq!(env.ok(&["sync", "status"])["sync"]["connected"], false);
+    assert_eq!(env.task_files().len(), 1);
+    assert_eq!(
+        std::fs::read_dir(Path::new(&shared).join("tasks"))
+            .unwrap()
+            .count(),
+        1
+    );
+    assert_eq!(env.json(&["sync"]).1["error"]["kind"], "NotConnected");
+}
+
+#[test]
+fn f004_us4_the_status_is_shown_without_the_network() {
+    let env = Env::new();
+    env.ok(&["add", "하나"]);
+    let shared = remote(&env);
+    connect(&env, &shared);
+    let status = env.ok(&["sync", "status"])["sync"].clone();
+    assert_eq!(status["connected"], true);
+    assert!(status["last_sync"].is_string());
+    assert_eq!(status["last_error"], Value::Null);
+    assert_eq!(
+        (
+            &status["to_upload"],
+            &status["pending_attachments"],
+            &status["conflicts"]
+        ),
+        (
+            &serde_json::json!(0),
+            &serde_json::json!(0),
+            &serde_json::json!(0)
+        )
+    );
+    assert_eq!(env.ok(&["list"])["sync"], status);
+
+    // The remote folder is gone: the next run fails and the status says why.
+    std::fs::remove_dir_all(&shared).unwrap();
+    env.ok(&["add", "둘"]);
+    let (code, failed) = env.json(&["sync"]);
+    assert_eq!(
+        (code, failed["error"]["kind"].as_str()),
+        (1, Some("Offline"))
+    );
+    let status = env.ok(&["sync", "status"])["sync"].clone();
+    assert_eq!(status["last_error"]["kind"], "Offline");
+    assert_eq!(status["to_upload"], 1);
+    let text = String::from_utf8(env.run(&["sync", "status"]).stdout).unwrap();
+    assert!(
+        text.contains("연결: 연결됨") && text.contains("올릴 변경: 1"),
+        "{text}"
+    );
+}
+
+#[test]
+fn f004_us4_an_attachment_that_has_not_arrived_is_told_apart() {
+    let (mac, phone) = (Env::new(), Env::new());
+    let shared = remote(&mac);
+    let shot = mac.store.with_file_name("shot.png");
+    std::fs::write(&shot, b"png").unwrap();
+    mac.ok(&["add", "첨부", "--attach", shot.to_str().unwrap()]);
+    connect(&mac, &shared);
+    connect(phone_ready(&phone), &shared);
+
+    let path = phone.ok(&["show", "1"])["task"]["attachments"][0]["path"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    // The file is on the remote side and not here: it has not arrived yet.
+    std::fs::remove_file(phone.store.join(&path)).unwrap();
+    let record = std::fs::read_dir(phone.store.with_file_name("state").join("sync"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let mut value: Value =
+        serde_json::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
+    value["pending"] = serde_json::json!([path]);
+    value["files"].as_object_mut().unwrap().remove(&path);
+    std::fs::write(&record, value.to_string()).unwrap();
+
+    let shown = phone.ok(&["show", "1"]);
+    assert_eq!(shown["task"]["attachments"][0]["exists"], false);
+    assert_eq!(shown["task"]["attachments"][0]["pending"], true);
+    assert_eq!(
+        phone.ok(&["sync", "status"])["sync"]["pending_attachments"],
+        1
+    );
+    let text = String::from_utf8(phone.run(&["show", "1"]).stdout).unwrap();
+    assert!(text.contains("(아직 받지 못함)"), "{text}");
+
+    // The next synchronization fetches it.
+    phone.ok(&["sync"]);
+    let shown = phone.ok(&["show", "1"]);
+    assert_eq!(shown["task"]["attachments"][0]["exists"], true);
+    assert_eq!(shown["task"]["attachments"][0]["pending"], false);
+}
+
+/// A store folder has to exist before it is connected.
+fn phone_ready(env: &Env) -> &Env {
+    std::fs::create_dir_all(env.store.join("tasks")).unwrap();
+    env
 }

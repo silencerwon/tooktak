@@ -147,6 +147,41 @@ pub enum Command {
         #[command(subcommand)]
         action: Option<ConflictAction>,
     },
+    /// Google Drive와 동기화: 올리고 받은 뒤 정리함
+    Sync {
+        #[command(subcommand)]
+        action: Option<SyncAction>,
+        /// 할 동작의 수만 보여 주고 아무것도 바꾸지 않음
+        #[arg(long)]
+        dry_run: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SyncAction {
+    /// 저장 폴더를 Google 계정에 연결
+    Connect {
+        /// Drive의 폴더 이름
+        #[arg(long, value_name = "이름", default_value = "Tooktak")]
+        folder: String,
+        /// 브라우저를 열지 않고 로그인 주소를 출력
+        #[arg(long)]
+        no_browser: bool,
+        /// Google Drive 앱의 동기화 폴더라는 경고에 계속한다고 답함
+        #[arg(long)]
+        yes: bool,
+        /// 시험용: Google Drive 대신 이 컴퓨터의 폴더와 동기화
+        #[arg(long, value_name = "경로", hide = true)]
+        local_dir: Option<PathBuf>,
+    },
+    /// 연결을 끊음: 토큰과 동기화 기록을 지움 (할 일 파일은 그대로 둠)
+    Disconnect {
+        /// 키체인의 클라이언트 값도 지움
+        #[arg(long)]
+        forget_client: bool,
+    },
+    /// 동기화 상태를 조회 (네트워크를 쓰지 않음)
+    Status,
 }
 
 #[derive(Debug, Subcommand)]
