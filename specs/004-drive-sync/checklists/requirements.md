@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,10 +31,9 @@
 
 ## Notes
 
-- 1회 검증에서 [NEEDS CLARIFICATION] 하나가 남음: FR-043(Google Drive에 접근하는 방식)
-  - 원칙 V의 "앱이 만든 파일에만 접근하는 권한"으로는 휴대폰의 앱이 Mac의 동기화 폴더에서 만든 파일을 읽지 못하는 것으로 조사됨
-  - 근거는 개발자 게시판의 답변이며 Google의 공식 문서로는 확인하지 못함
-  - 기능의 범위와 원칙 문서의 개정이 걸려 있어서 사용자의 결정을 기다림
+- 1회 검증에서 [NEEDS CLARIFICATION] 하나가 남았고 2회 검증에서 모든 항목 통과
+  - FR-043(Google Drive에 접근하는 방식): 사용자가 2026-12-07에 "모든 기기가 앱으로 직접 올리고 받음"으로 정함
+  - 이 결정에 따라 User Story 5와 FR-048~FR-055(연결과 동기화)를 추가하고 원칙 문서의 기술 제약을 개정함 (버전 1.1.0)
 - 권장안으로 적었고 사용자의 확정을 기다리는 것 두 가지 (Assumptions)
   - 갈라진 사본은 수정 시각이 늦은 쪽을 쓰고 다른 쪽을 충돌 보관함에 둠
   - 겹친 번호는 먼저 등록한 할 일이 유지함
@@ -46,6 +45,7 @@
 - 기능 001의 규칙 하나를 바꿈
   - "번호는 어떤 수정으로도 바뀌지 않음"(기능 001의 FR-007)에 겹친 번호의 재부여를 예외로 둠
 - 계획 단계에서 실제로 확인할 것 두 가지 (Assumptions)
-  - "앱이 만든 파일에만 접근하는 권한"으로 읽을 수 있는 파일의 범위
-  - Google Drive가 동시 수정의 충돌을 파일로 남기는 방식
+  - "앱이 만든 파일에만 접근하는 권한"으로 한 기기가 올린 파일을 다른 기기가 읽는지
+  - 로그인을 다시 요구하는 주기
 - 100가지, 100회, 1,000개, 0.5초(SC-002, SC-005, SC-007)는 기능 001의 기준을 따른 기본값
+- 10초와 30일(SC-012, SC-013)은 Assumptions에 적은 기본값, 계획 단계에서 근거가 나오면 조정함
