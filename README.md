@@ -132,7 +132,7 @@ tooktak purge 3
 
 ### Google Drive 동기화
 
-Tooktak은 저장 폴더를 Google Drive의 `Tooktak` 폴더와 맞춥니다. Mac과 휴대폰이 따로 바꾼 내용은 Tooktak이 합치고, 쓰지 않은 내용은 충돌 보관함에 남깁니다.
+Tooktak은 저장 폴더를 Google Drive의 `Tooktak` 폴더와 맞춥니다. Mac과 휴대폰이 따로 바꾼 내용은 Tooktak이 합칩니다. 쓰지 않은 내용은 충돌 보관함에 남깁니다.
 
 > **주의**: 저장 폴더를 Google Drive 데스크톱 앱의 동기화 폴더 안에 두지 마십시오. 두 프로그램이 같은 파일을 함께 올리면 사본이 생깁니다.
 
@@ -164,7 +164,7 @@ tooktak sync
 
 ### 충돌 보관함
 
-두 기기가 같은 할 일을 따로 고치면 Tooktak은 나중에 고친 내용을 남기고, 쓰지 않은 사본을 충돌 보관함(`conflicts/`)에 둡니다.
+두 기기가 같은 할 일을 따로 고치면 Tooktak은 나중에 고친 내용을 남깁니다. 쓰지 않은 사본은 충돌 보관함(`conflicts/`)에 둡니다.
 
 ```bash
 tooktak conflicts
