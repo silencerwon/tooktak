@@ -57,6 +57,12 @@ export type World = {
   runs: string[][]
   tasks: Task[]
   problems: Record<string, unknown>[]
+  /** `list`와 `sync status`가 돌려주는 `sync`. 없으면 연결하지 않은 저장 폴더. */
+  sync?: Record<string, unknown>
+  /** `tooktak sync ...`에 넘긴 인자. `runs`에는 넣지 않음. */
+  syncs: string[][]
+  /** `tooktak sync`가 이 오류로 실패함. */
+  failSync?: { kind: string; message: string }
   /** 다음 `edit`가 이 오류로 실패함. */
   failEdit?: { kind: string; message: string }
   exists: boolean
@@ -84,6 +90,7 @@ export const world = (on: On, tasks: Task[] = []): World => {
     runs: [],
     tasks,
     problems: [],
+    syncs: [],
     exists: true,
     noCli: false,
     prompts: 0,
@@ -111,10 +118,28 @@ export const world = (on: On, tasks: Task[] = []): World => {
     }
     if (seen.noCli) throw new Error('ENOENT: Executable not found')
     const args = e.argv.slice(BASE.length)
+    const sync = seen.sync ?? { connected: false, conflicts: 0 }
+    if (args[0] === 'sync') {
+      seen.syncs.push([...args])
+      if (args[1] === 'status') return ok(JSON.stringify({ ok: true, sync }))
+
+      return ok(
+        JSON.stringify(
+          seen.failSync === undefined
+            ? { ok: true, sync: {}, reconciled: [], problems: [] }
+            : { ok: false, error: seen.failSync },
+        ),
+      )
+    }
     seen.runs.push([...args])
     if (args[0] === 'list') {
       return ok(
-        JSON.stringify({ ok: true, tasks: seen.tasks, problems: seen.problems }),
+        JSON.stringify({
+          ok: true,
+          tasks: seen.tasks,
+          problems: seen.problems,
+          sync,
+        }),
       )
     }
     if (args[0] === 'show') {

@@ -550,6 +550,14 @@ export async function renderPanel(
           )}
         </Box>
       )}
+      {(state.sync?.conflicts ?? 0) > 0 && (
+        <Text color="yellow">
+          {`충돌 보관함 ${state.sync?.conflicts ?? 0} · 터미널에서 tooktak conflicts`}
+        </Text>
+      )}
+      {typeof state.sync?.lastError === 'string' && (
+        <Text dimColor>{`동기화 실패: ${state.sync.lastError}`}</Text>
+      )}
       {state.problems.length > 0 && (
         <Text color="yellow">{`문제가 있는 파일 ${state.problems.length}개`}</Text>
       )}

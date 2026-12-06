@@ -1020,3 +1020,102 @@ test('상세 보기: 항목을 카드로 묶고 오늘 마감과 끝난 할 일�
   expect(await ui.find({ type: 'Text', text: '완료' })).toBeDefined()
   await ui.unmount()
 })
+
+// ---------------------------------------------------------------------------
+// 동기화 (기능 004)
+// ---------------------------------------------------------------------------
+
+const CONNECTED = { connected: true, conflicts: 0, last_error: null }
+
+test('동기화: 충돌 보관함에 사본이 있으면 개수를 보여 줌', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1)])
+  seen.sync = { ...CONNECTED, conflicts: 2 }
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: /^충돌 보관함 2/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^동기화 실패/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('동기화: 마지막 동기화가 실패했으면 원인을 한 줄로 보여 줌', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1)])
+  seen.sync = {
+    ...CONNECTED,
+    last_error: { kind: 'Offline', message: 'Google Drive에 닿지 못함', at: '2026-12-06T11:00:00+09:00' },
+  }
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+
+  expect(
+    await ui.find({ type: 'Text', text: '동기화 실패: Google Drive에 닿지 못함' }),
+  ).toBeDefined()
+  await ui.unmount()
+})
+
+test('동기화: 사본도 오류도 없으면 줄을 보여 주지 않음', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1)])
+  seen.sync = CONNECTED
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: /충돌 보관함/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /동기화 실패/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('동기화: 연결하지 않은 저장 폴더에서도 충돌 보관함의 개수는 보여 줌', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1)])
+  seen.sync = { connected: false, conflicts: 1 }
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: /^충돌 보관함 1/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('자동 동기화: 세션을 시작한 뒤와 5분마다 sync를 실행함', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1)])
+  seen.sync = CONNECTED
+
+  await $.session.start(START)
+  expect(seen.syncs).toEqual([])
+  await seen.clock.advance(1000)
+  expect(seen.syncs).toEqual([['sync', 'status'], ['sync']])
+
+  await seen.clock.advance(5 * 60 * 1000)
+  expect(seen.syncs.filter(args => args.length === 1)).toHaveLength(2)
+  // 패널을 열지 않았으면 목록을 읽지 않음.
+  expect(seen.runs).toEqual([])
+})
+
+test('자동 동기화: 연결하지 않은 저장 폴더에서는 sync를 실행하지 않음', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1)])
+
+  await $.session.start(START)
+  await seen.clock.advance(1000 + 5 * 60 * 1000)
+
+  expect(seen.syncs.every(args => args[1] === 'status')).toBe(true)
+  expect(seen.syncs.length).toBeGreaterThan(0)
+})
+
+test('자동 동기화: 실패해도 패널이 동작하고 받은 내용은 패널에 반영함', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1)])
+  seen.sync = CONNECTED
+  seen.failSync = { kind: 'Offline', message: 'Google Drive에 닿지 못함' }
+
+  await $.session.start(START)
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PLAIN)
+  seen.tasks = [task(1, 1), task(2, 2)]
+  await seen.clock.advance(1000)
+
+  expect(seen.syncs).toContainEqual(['sync'])
+  const rows = await ui.findAll({ type: 'Button', text: /^할 일 \d+$/ })
+  expect(texts(rows)).toEqual(['할 일 1', '할 일 2'])
+  await ui.unmount()
+})

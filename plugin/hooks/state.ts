@@ -5,6 +5,7 @@ import type {
   PanelState,
   Problem,
   Status,
+  SyncInfo,
   TableMessage,
   TaskDetail,
   TaskSummary,
@@ -15,6 +16,9 @@ import { repeatedIds, split } from './finished'
 
 export const PAGE = 50
 export const TICK_MS = 2000
+/** 자동 동기화의 간격과 세션을 시작한 뒤 첫 동기화까지의 시간. */
+export const SYNC_MS = 5 * 60 * 1000
+export const SYNC_START_MS = 1000
 
 export const STATUSES: readonly Status[] = [
   'inbox',
@@ -30,6 +34,7 @@ export const EMPTY: PanelState = {
   tasks: [],
   finished: [],
   problems: [],
+  sync: null,
   shown: PAGE,
   shownFinished: PAGE,
   selected: null,
@@ -38,7 +43,7 @@ export const EMPTY: PanelState = {
 
 // 항목의 모양을 바꾸면 이 꼬리표도 바꿈: 다시 불러올 때 이전 값을 버리게 함.
 export const panel = atom({ plugin: 'tooktak', key: 'panel' } as const, EMPTY, {
-  shape: 'panel-3',
+  shape: 'panel-4',
 })
 
 /** 패널 상태를 읽음. 그리는 동안 읽으면 값이 바뀔 때 패널이 다시 그려짐. */
@@ -52,7 +57,7 @@ const list = <T>(value: unknown): T[] =>
 /** 다시 읽기가 바꾸는 항목. 내용이 같으면 상태를 쓰지 않으려고 따로 묶음. */
 type Read = Pick<
   PanelState,
-  'connection' | 'tasks' | 'finished' | 'problems' | 'selected'
+  'connection' | 'tasks' | 'finished' | 'problems' | 'sync' | 'selected'
 >
 
 const pick = (state: PanelState): Read => ({
@@ -60,8 +65,27 @@ const pick = (state: PanelState): Read => ({
   tasks: state.tasks,
   finished: state.finished,
   problems: state.problems,
+  sync: state.sync,
   selected: state.selected,
 })
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** `list`의 `sync`에서 패널이 쓰는 값을 고름. 모양이 맞지 않으면 null. */
+const syncOf = (value: unknown): SyncInfo | null => {
+  if (!isObject(value)) return null
+  const error = value.last_error
+
+  return {
+    connected: value.connected === true,
+    conflicts: typeof value.conflicts === 'number' ? value.conflicts : 0,
+    lastError:
+      isObject(error) && typeof error.message === 'string'
+        ? error.message
+        : null,
+  }
+}
 
 /**
  * `tooktak list --all --json`을 다시 읽어 패널 상태를 실제와 맞춤.
@@ -94,6 +118,7 @@ export async function refresh(
     tasks: parts !== null ? parts.tasks : kept ? before.tasks : [],
     finished: parts !== null ? parts.finished : kept ? before.finished : [],
     problems: out.ok ? list<Problem>(out.data.problems) : [],
+    sync: out.ok ? syncOf(out.data.sync) : kept ? before.sync : null,
     selected: out.ok ? selected : null,
   }
   const hasPatch = Object.keys(patch).length > 0
@@ -110,6 +135,22 @@ export async function refreshIfOpen(
   config: Config,
 ): Promise<void> {
   if ((await read($, panel)).isOpen) await refresh($, config)
+}
+
+/**
+ * 저장 폴더가 Google Drive에 연결되어 있으면 동기화를 한 번 실행함.
+ * 연결 여부는 네트워크를 쓰지 않는 `sync status`로 확인함.
+ * 동기화가 실패해도 아무것도 던지지 않음: 원인은 다음 `list`의 `sync`에 실림.
+ */
+export async function syncIfConnected(
+  $: EngineInterface,
+  config: Config,
+): Promise<void> {
+  const status = await run($, config, ['sync', 'status'])
+  if (!status.ok || syncOf(status.data.sync)?.connected !== true) return
+
+  await run($, config, ['sync'])
+  await refreshIfOpen($, config)
 }
 
 /** 패널을 여는 순간의 상태를 만듦. */
@@ -201,9 +242,6 @@ export async function moreFinished($: EngineInterface): Promise<void> {
     shownFinished: old.shownFinished + PAGE,
   }))
 }
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** 화면 모듈이 보낸 값을 읽음. 모양이 맞지 않으면 `null`. */
 const parse = (data: unknown): TableMessage | null => {

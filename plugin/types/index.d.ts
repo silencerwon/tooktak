@@ -3,7 +3,17 @@ export type Connection = 'not_set' | 'missing' | 'no_cli' | 'ready'
 
 export type Status = 'inbox' | 'todo' | 'doing' | 'done' | 'cancelled'
 
-export type Attachment = { path: string; exists: boolean }
+/** `pending`: 파일이 아직 이 기기에 없고 Google Drive에는 있음. */
+export type Attachment = { path: string; exists: boolean; pending?: boolean }
+
+/** `tooktak list --json`의 `sync`에서 패널이 쓰는 값. */
+export type SyncInfo = {
+  connected: boolean
+  /** 충돌 보관함의 사본 수. */
+  conflicts: number
+  /** 마지막 동기화가 실패한 원인. 성공했으면 null. */
+  lastError: string | null
+}
 
 /** `tooktak list --json`의 `tasks` 항목. */
 export type TaskSummary = {
@@ -84,6 +94,8 @@ export type PanelState = {
   /** 끝난 지 72시간이 지나지 않은 할 일. 끝난 시각이 늦은 것부터. */
   finished: FinishedTask[]
   problems: Problem[]
+  /** 동기화 상태. 읽기 전에는 null. */
+  sync: SyncInfo | null
   shown: number
   shownFinished: number
   selected: TaskDetail | null

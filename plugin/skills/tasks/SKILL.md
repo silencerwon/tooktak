@@ -92,6 +92,26 @@ description: 사용자가 대화에 던진 글, 웹 주소, 캡처 이미지를 
 - 복구는 `restore`로 한다. 번호를 모르면 `trash`의 `search`로 휴지통에서 찾는다.
 - 영구 삭제나 휴지통 비우기 요청은 실행하지 않는다. 터미널에서 `tooktak purge <번호>`를 실행하는 방법을 안내한다.
 
+## 번호가 바뀌었거나 사본이 보관되었을 때
+
+Tooktak은 Mac과 휴대폰이 따로 바꾼 내용을 자동으로 정리하고, 정리한 내용을 도구 결과의 `reconciled`에 담는다.
+
+- `reconciled`가 비어 있지 않으면 그 내용을 사용자에게 알려 준다.
+  - `renumbered`: 번호가 겹쳐서 바뀐 할 일의 제목, 이전 번호(`prev_id`), 새 번호(`id`)를 알려 준다.
+  - `merged`: 두 기기에서 따로 고친 할 일의 번호와 제목을 알려 주고, 쓰지 않은 사본을 충돌 보관함에 두었다고 알려 준다.
+  - `kept_after_trash`: 삭제한 뒤에 고친 내용이 있어서 목록에 남겼다고 알려 준다.
+  - `trashed_after_edit`: 고친 뒤에 삭제해서 휴지통에 두었고, 고친 내용은 충돌 보관함에 있다고 알려 준다.
+- 오류의 `kind`가 `TaskRenumbered`이면 `message`를 그대로 알려 주고, 새 번호의 할 일을 바꿀지 사용자에게 묻는다. 새 번호의 할 일을 묻지 않고 바꿔서는 안 된다.
+- 결과에 `also`가 있으면 그 번호를 예전에 쓰던 다른 할 일이 있다고 알려 준다.
+- `list` 결과의 `sync.conflicts`가 1 이상이면 충돌 보관함에 사본이 있다고 알려 준다.
+- 충돌 보관함의 사본을 보거나 되살리거나 지우는 일은 실행하지 않는다. 터미널에서 실행하는 명령을 안내한다.
+  - 조회: `tooktak conflicts`
+  - 내용 보기: `tooktak conflicts show <항목>`
+  - 되살리기: `tooktak conflicts restore <항목>`
+  - 지우기: `tooktak conflicts remove <항목> --yes`
+- `list` 결과의 `sync.last_error`가 있으면 동기화가 실패한 원인을 알려 준다. 원인의 `kind`가 `AuthRequired`이면 터미널에서 `tooktak sync connect`를 실행하도록 안내한다.
+- 첨부 파일의 `pending`이 `true`이면 그 파일을 아직 받지 못했다고 알려 준다.
+
 ## 실패했을 때
 
 - 도구가 실패하면 실패한 사실과 오류의 `message`를 그대로 알려 준다. 성공한 것처럼 답해서는 안 된다.

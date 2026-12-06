@@ -4,7 +4,14 @@ import { readConfig } from './cli'
 import { PANE, registerCommands, runCommand } from './commands'
 import { TABLE, renderPanel } from './panel'
 import { clearInbox, collect, createVault } from './pasted'
-import { TICK_MS, handleMessage, refreshIfOpen } from './state'
+import {
+  SYNC_MS,
+  SYNC_START_MS,
+  TICK_MS,
+  handleMessage,
+  refreshIfOpen,
+  syncIfConnected,
+} from './state'
 import { answer, registerTools } from './tools'
 
 export const register: Register = (on, options) => {
@@ -17,6 +24,10 @@ export const register: Register = (on, options) => {
     await clearInbox($, config)
     // 패널을 연 세션에서만 실제로 읽음. 타이머는 모듈을 다시 불러오면 새로 걸림.
     $.clock.every(TICK_MS, () => refreshIfOpen($, config))
+    // 휴대폰에서 바꾼 내용을 명령 없이 받아 옴. 실패해도 패널과 도구는 그대로 동작함.
+    const sync = () => syncIfConnected($, config).catch(() => undefined)
+    $.clock.after(SYNC_START_MS, sync)
+    $.clock.every(SYNC_MS, sync)
     // 명령 이름이 거부되어도 도구와 주기적인 읽기는 동작하도록 마지막에 등록함.
     await registerCommands($)
 

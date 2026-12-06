@@ -556,3 +556,31 @@ test('저장 폴더가 없으면 add가 폴더를 만들지 않음', READY, asyn
   expect(seen.runs).toEqual([])
   expect(seen.writes).toEqual([])
 })
+
+test('list: 정리 결과(reconciled)와 동기화 상태(sync)를 결과에 포함함', READY, async ($, on) => {
+  const reconciled = [
+    { kind: 'renumbered', uid: 'u-1', title: '우유', prev_id: 2, id: 3 },
+  ]
+  const sync = { connected: true, conflicts: 1, last_error: null }
+  world(on, {
+    stdout: JSON.stringify({ ok: true, tasks: [], problems: [], reconciled, sync }),
+  })
+
+  const ran = await $.tool.run({ tool: 'mcp__tooktak__list', tool_use_id: 't' })
+
+  expect(data(ran)).toEqual({ tasks: [], problems: [], reconciled, sync })
+})
+
+test('edit: 번호가 바뀐 할 일을 가리키면 새 번호를 알리는 메시지를 그대로 돌려줌', READY, async ($, on) => {
+  const error = { kind: 'TaskRenumbered', message: '2번은 3번 "우유"(으)로 바뀜' }
+  world(on, { stdout: JSON.stringify({ ok: false, error }) })
+
+  const ran = await $.tool.run({
+    tool: 'mcp__tooktak__edit',
+    tool_use_id: 't',
+    id: 2,
+    status: 'done',
+  })
+
+  expect(ran).toEqual({ deny: JSON.stringify(error) })
+})
