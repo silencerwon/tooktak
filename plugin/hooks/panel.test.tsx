@@ -1,177 +1,99 @@
-import { expect, mock, test } from 'claude-code/testing'
-import type { On } from 'claude-code'
+import type { JsonValue } from 'claude-code'
+import { expect, test } from 'claude-code/testing'
 
-const READY = { options: { store: '/s', bin: 'tooktak' } }
-const BASE = ['tooktak', '--store', '/s', '--json']
-const START = { cwd: '/', surface: 'desktop', isInteractive: true } as const
-const PANE = {
-  plugin: 'tooktak',
-  component: 'Pane',
-  requestId: 'tooktak',
-  surface: 'desktop',
-  props: {
-    title: 'Tooktak',
-    isFocused: false,
-    bodyColumns: 40,
-    placement: 'dock',
-    scroll: { offset: 0, bodyRows: 20 },
-    view: {},
-  },
-} as const
+import {
+  NOW,
+  OPEN,
+  PANE,
+  PLAIN,
+  READY,
+  START,
+  edits,
+  task,
+  texts,
+  world,
+} from './world'
 
-// 사람이 입력란에 `/tooktak`을 쳐서 보낸 명령.
-const OPEN = {
-  command: 'tooktak',
-  args: '',
-  origin: { kind: 'composer' },
-  presentation: { isFullscreen: false, columns: 80 },
-} as const
+const HOUR = 60 * 60 * 1000
+const LIST = ['list', '--all']
 
-type Task = Record<string, unknown> & { id: number; order: number | null }
+const at = (ms: number): string => new Date(ms).toISOString()
 
-const task = (id: number, order: number, more: Record<string, unknown> = {}): Task => ({
-  id,
-  title: `할 일 ${id}`,
-  status: 'todo',
-  order,
-  due: null,
-  overdue: false,
-  created: '2026-12-05T10:00:00+09:00',
-  updated: '2026-12-05T10:30:00+09:00',
-  completed: null,
-  links: [],
-  attachments: [],
-  file: `tasks/000${id}.md`,
-  ...more,
-})
-
-type World = {
-  /** `tooktak`에 넘긴 인자에서 공통 부분을 뺀 나머지. */
-  runs: string[][]
-  tasks: Task[]
-  problems: Record<string, unknown>[]
-  /** 다음 `edit`가 이 오류로 실패함. */
-  failEdit?: { kind: string; message: string }
-  exists: boolean
-  /** `tooktak` 실행 파일이 없는 것처럼 실행에 실패함. */
-  noCli: boolean
-  prompts: number
-  /** `tooktak`이 아닌 명령의 인자. */
-  opened: string[][]
-  clock: ReturnType<typeof mock.clock>
-}
-
-const ok = (stdout: string) => ({
-  value: {
-    exitCode: 0,
-    stdout,
-    stderr: '',
-    isStdoutTruncated: false,
-    isStderrTruncated: false,
-  },
-})
-
-// 플러그인 아래에는 아무것도 없으므로 여기의 훅이 엔진과 `tooktak`의 역할을 대신함.
-const world = (on: On, tasks: Task[] = []): World => {
-  const seen: World = {
-    runs: [],
-    tasks,
-    problems: [],
-    exists: true,
-    noCli: false,
-    prompts: 0,
-    opened: [],
-    clock: mock.clock(on, { now: 1_000_000 }),
-  }
-
-  on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('command.register', () => ({ value: { command: 'tooktak' } }))
-  on('tool.register', (_, e) => ({ value: { tool: `mcp__tooktak__${e.name}` } }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
-  on('command.run', () => ({ text: '' }))
-  on('prompt.submit', (_, e) => {
-    seen.prompts += 1
-
-    return { text: e.text }
-  })
-  on('fs.exists', () => ({ value: seen.exists }))
-  on('fs.list', () => ({ value: [] }))
-  on('process.run', (_, e) => {
-    if (e.argv[0] !== 'tooktak') {
-      seen.opened.push([...e.argv])
-
-      return ok('')
-    }
-    if (seen.noCli) throw new Error('ENOENT: Executable not found')
-    const args = e.argv.slice(BASE.length)
-    seen.runs.push([...args])
-    if (args[0] === 'list') {
-      return ok(
-        JSON.stringify({ ok: true, tasks: seen.tasks, problems: seen.problems }),
-      )
-    }
-    if (args[0] === 'show') {
-      const found = seen.tasks.find(one => String(one.id) === args[1])
-
-      return ok(
-        found === undefined
-          ? '{"ok":false,"error":{"kind":"TaskNotFound","message":"없음"}}'
-          : JSON.stringify({
-              ok: true,
-              task: { detail: '', source_text: null, ...found },
-              problems: [],
-            }),
-      )
-    }
-    if (seen.failEdit !== undefined) {
-      const error = seen.failEdit
-      delete seen.failEdit
-
-      return ok(JSON.stringify({ ok: false, error }))
-    }
-
-    return ok('{"ok":true,"task":{"id":1},"problems":[]}')
+/** `agoMs` 전에 완료한 할 일. */
+const done = (id: number, agoMs: number, more: Record<string, unknown> = {}) =>
+  task(id, 0, {
+    status: 'done',
+    order: null,
+    completed: at(NOW - agoMs),
+    updated: at(NOW - agoMs),
+    ...more,
   })
 
-  return seen
-}
+/** `agoMs` 전에 취소한 할 일. 취소에는 완료 시각이 없음. */
+const cancelled = (id: number, agoMs: number) =>
+  task(id, 0, { status: 'cancelled', order: null, updated: at(NOW - agoMs) })
 
-type Shown = { text?: string } | undefined
+// ---------------------------------------------------------------------------
+// 표 (User Story 1)
+// ---------------------------------------------------------------------------
 
-const edits = (seen: World): string[][] =>
-  seen.runs.filter(args => args[0] === 'edit')
-
-const texts = (found: readonly Shown[]): string[] =>
-  found.map(one => one?.text ?? '')
-
-test('/tooktak이 패널을 열고 목록을 명령이 돌려준 순서대로 보여 줌', READY, async ($, on) => {
+test('/tooktak이 패널을 열고 표의 행을 명령이 돌려준 순서대로 보여 줌', READY, async ($, on) => {
   const seen = world(on, [task(3, 1), task(1, 2), task(2, 3)])
 
   await $.session.start(START)
   await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount(PLAIN)
 
-  expect(seen.runs).toEqual([['list']])
+  // 패널을 여는 데 드는 명령은 list --all 한 번뿐임.
+  expect(seen.runs).toEqual([LIST])
   const rows = await ui.findAll({ type: 'Button', text: /^#\d+ / })
   expect(texts(rows)).toEqual(['#3 할 일 3', '#1 할 일 1', '#2 할 일 2'])
   await ui.unmount()
 })
 
-test('한 줄에 마감일, 기한 지남, 상태를 보여 주고 todo는 생략함', READY, async ($, on) => {
+test('표: 열의 이름을 맨 위에 보여 주고 상태와 마감 칸의 너비가 행마다 같음', READY, async ($, on) => {
   world(on, [
-    task(1, 1, { due: '2026-12-01', overdue: true, status: 'doing' }),
-    task(2, 2, { due: '2026-12-11T14:00:00+09:00' }),
-    task(3, 3),
+    task(1, 1, { title: '한글 제목' }),
+    task(2, 2, { title: 'English title', due: '2026-12-20' }),
+    task(3, 3, { title: '아주 긴 제목 '.repeat(20) }),
   ])
 
   await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount(PLAIN)
 
-  const notes = texts(await ui.findAll({ type: 'Text', text: /마감|진행 중/ }))
-  expect(notes).toEqual([
-    '마감 2026-12-01 · 기한 지남 · 진행 중',
-    '마감 2026-12-11 14:00',
+  const heads = texts(await ui.findAll({ type: 'Text', text: /^(상태|할 일|마감)$/ }))
+  expect(heads).toEqual(['상태', '할 일', '마감'])
+  // 열의 이름 행과 할 일 세 행: 상태 칸 4개와 마감 칸 4개.
+  const cells = (await ui.findAll({ type: 'Box' })).filter(
+    box => box.props.width === 12,
+  )
+  expect(cells).toHaveLength(8)
+  // 제목은 한 줄로 자름.
+  const titles = await ui.findAll({ type: 'Text', text: /^#\d+ / })
+  expect(titles.map(one => one.props.wrap)).toEqual([
+    'truncate-end',
+    'truncate-end',
+    'truncate-end',
   ])
+  // 완료 버튼은 없음.
+  expect(await ui.find({ key: 'done-1' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('표: 마감은 올해면 월과 일만, 다른 해면 연도까지 보여 주고 기한이 지나면 빨갛게 그림', READY, async ($, on) => {
+  world(on, [
+    task(1, 1, { due: '2026-12-01', overdue: true }),
+    task(2, 2, { due: '2026-12-11T14:00:00+09:00' }),
+    task(3, 3, { due: '2027-03-14' }),
+    task(4, 4),
+  ])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PLAIN)
+
+  const dues = await ui.findAll({ type: 'Text', text: /^\d{2,4}-\d{2}/ })
+  expect(texts(dues)).toEqual(['12-01', '12-11 14:00', '2027-03-14'])
+  expect(dues.map(one => one.props.color)).toEqual(['red', undefined, undefined])
   await ui.unmount()
 })
 
@@ -182,7 +104,7 @@ test('50개를 보여 주고 더 보기로 50개씩 늘림', READY, async ($, on
   )
 
   await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount(PLAIN)
 
   expect(await ui.findAll({ type: 'Button', text: /^#\d+ / })).toHaveLength(50)
   expect((await ui.find({ key: 'more' }))?.text).toContain('70')
@@ -201,14 +123,13 @@ test('할 일 500개: 50개만 먼저 그리고 더 보기로 전부 봄', READY
   )
 
   await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount(PLAIN)
 
-  // 패널을 여는 데 드는 명령은 list 한 번뿐임.
-  expect(seen.runs).toEqual([['list']])
+  expect(seen.runs).toEqual([LIST])
   expect(await ui.findAll({ type: 'Button', text: /^#\d+ / })).toHaveLength(50)
   for (let page = 0; page < 9; page += 1) await ui.press({ key: 'more' })
   expect(await ui.findAll({ type: 'Button', text: /^#\d+ / })).toHaveLength(500)
-  expect(await ui.find({ key: 'done-500' })).toBeDefined()
+  expect(await ui.find({ key: 'status-500' })).toBeDefined()
   expect(await ui.find({ key: 'more' })).toBeUndefined()
   await ui.unmount()
 })
@@ -221,6 +142,8 @@ test('목록이 비면 안내를 보여 줌', READY, async ($, on) => {
 
   expect(await ui.find({ type: 'Text', text: '할 일이 없음' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /던지면/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /끝난 할 일/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Client' })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -241,7 +164,7 @@ test('problems가 있으면 개수와 파일 이름을 보여 줌', READY, async
 test('번호가 같은 할 일은 둘 다 보여 주되 번호 중복을 알리고 동작을 보여 주지 않음', READY, async ($, on) => {
   const seen = world(on, [
     task(1, 1),
-    task(2, 2, { title: '원본', file: 'tasks/0002.md' }),
+    task(2, 2, { title: '원본', status: 'doing', file: 'tasks/0002.md' }),
     task(2, 3, { title: '사본', file: 'tasks/copy.md' }),
     task(4, 4),
   ])
@@ -251,18 +174,20 @@ test('번호가 같은 할 일은 둘 다 보여 주되 번호 중복을 알리�
   ]
 
   await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount(PLAIN)
 
   expect(await ui.find({ type: 'Text', text: '#2 원본 (번호 중복)' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '#2 사본 (번호 중복)' })).toBeDefined()
-  expect(await ui.find({ key: 'done-2' })).toBeUndefined()
+  // 상태 선택 대신 상태의 이름을 글로 보여 줌.
+  expect(await ui.find({ type: 'Text', text: '진행 중' })).toBeDefined()
+  expect(await ui.find({ key: 'status-2' })).toBeUndefined()
   expect(await ui.find({ key: 'open-2' })).toBeUndefined()
   expect(await ui.find({ key: 'up-2' })).toBeUndefined()
   expect(await ui.find({ key: 'down-2' })).toBeUndefined()
   expect(await ui.find({ key: 'first-2' })).toBeUndefined()
   // 번호가 하나뿐인 할 일의 동작은 그대로 둠.
-  expect(await ui.find({ key: 'done-1' })).toBeDefined()
-  expect(await ui.find({ key: 'done-4' })).toBeDefined()
+  expect(await ui.find({ key: 'status-1' })).toBeDefined()
+  expect(await ui.find({ key: 'status-4' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /문제가 있는 파일 2개/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /tasks\/copy\.md: 번호 2인 할 일이 여러 개임/ })).toBeDefined()
   await ui.unmount()
@@ -276,51 +201,17 @@ test('없는 첨부 파일과 읽지 못한 파일이 함께 있으면 모두 �
   ]
 
   await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount(PLAIN)
 
   expect(await ui.find({ type: 'Text', text: /문제가 있는 파일 2개/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /첨부 파일이 없음: a\.png/ })).toBeDefined()
-  expect(await ui.find({ key: 'done-1' })).toBeDefined()
+  expect(await ui.find({ key: 'status-1' })).toBeDefined()
   await ui.unmount()
 })
 
-test('동작 도중에 바깥에서 목록이 바뀌면 명령을 그대로 실행하고 최신 상태를 보여 줌', READY, async ($, on) => {
-  const seen = world(on, [task(5, 1), task(6, 2), task(7, 3)])
-
-  await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
-  seen.runs.length = 0
-  // 패널이 다시 읽기 전에 터미널에서 5번을 지우고 8번을 맨 앞에 넣음.
-  seen.tasks = [task(8, 1, { title: '밖에서 추가' }), task(7, 2), task(6, 3)]
-  await ui.press({ key: 'up-7' })
-
-  // 순서를 다시 계산하는 것은 코어이고, 패널은 결과를 다시 읽기만 함.
-  expect(seen.runs).toEqual([['edit', '7', '--order=2'], ['list']])
-  expect(await ui.find({ type: 'Button', text: '#8 밖에서 추가' })).toBeDefined()
-  expect(await ui.find({ key: 'done-5' })).toBeUndefined()
-  expect(await ui.find({ key: 'up-8' })).toBeUndefined()
-  expect(await ui.find({ key: 'up-7' })).toBeDefined()
-  await ui.unmount()
-})
-
-test('번호가 중복된 할 일의 동작이 거부되면 원인을 보여 줌', READY, async ($, on) => {
-  const seen = world(on, [task(1, 1), task(2, 2)])
-
-  await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
-  // 패널이 다시 읽기 전에 바깥에서 2번의 사본이 생김.
-  seen.failEdit = {
-    kind: 'DuplicateId',
-    message: '번호 2인 할 일이 여러 개여서 처리할 수 없음',
-  }
-  seen.tasks = [task(1, 1), task(2, 2), task(2, 3, { file: 'tasks/copy.md' })]
-  await ui.press({ key: 'done-2' })
-
-  expect(await ui.find({ type: 'Text', text: /여러 개여서 처리할 수 없음/ })).toBeDefined()
-  expect(await ui.find({ key: 'undo' })).toBeUndefined()
-  expect(await ui.find({ key: 'done-2' })).toBeUndefined()
-  await ui.unmount()
-})
+// ---------------------------------------------------------------------------
+// 연결 상태
+// ---------------------------------------------------------------------------
 
 test('저장 폴더를 지정하지 않았으면 원인과 지정하는 방법만 보여 줌', async ($, on) => {
   const seen = world(on, [task(1, 1)])
@@ -331,6 +222,7 @@ test('저장 폴더를 지정하지 않았으면 원인과 지정하는 방법�
   expect(await ui.find({ type: 'Text', text: /저장 폴더를 지정하지 않음/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /\/tooktak store <경로>/ })).toBeDefined()
   expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  expect(await ui.findAll({ type: 'Select' })).toEqual([])
   expect(seen.runs).toEqual([])
   expect(seen.opened).toEqual([])
   await ui.unmount()
@@ -373,34 +265,129 @@ test('연결이 돌아오면 다음 주기에 목록을 보여 줌', READY, asyn
 
   await $.session.start(START)
   await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount(PLAIN)
   expect(await ui.findAll({ type: 'Button' })).toEqual([])
 
   seen.exists = true
   await seen.clock.advance(2000)
 
-  expect(await ui.find({ type: 'Button', key: 'done-1' })).toBeDefined()
+  expect(await ui.find({ type: 'Select', key: 'status-1' })).toBeDefined()
   await ui.unmount()
 })
 
-test('완료: status를 done으로 바꾸고 목록을 다시 읽음', READY, async ($, on) => {
+// ---------------------------------------------------------------------------
+// 상태 선택 (User Story 1)
+// ---------------------------------------------------------------------------
+
+test('상태 선택: 다섯 상태를 차례로 보여 주고 지금 상태가 골라져 있음', READY, async ($, on) => {
+  world(on, [task(1, 1), task(2, 2, { status: 'doing' })])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PLAIN)
+
+  const select = await ui.find({ type: 'Select', key: 'status-2' })
+  expect(select?.props.value).toBe('doing')
+  expect(select?.props.options).toEqual([
+    { value: 'inbox', label: '미분류' },
+    { value: 'todo', label: '할 일' },
+    { value: 'doing', label: '진행 중' },
+    { value: 'done', label: '완료' },
+    { value: 'cancelled', label: '취소' },
+  ])
+  expect((await ui.find({ key: 'status-1' }))?.props.value).toBe('todo')
+  await ui.unmount()
+})
+
+test('상태 선택: 고른 값으로 status를 바꾸고 목록을 다시 읽음', READY, async ($, on) => {
   const seen = world(on, [task(1, 1), task(2, 2)])
 
   await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount(PLAIN)
   seen.runs.length = 0
-  await ui.press({ key: 'done-2' })
+  await ui.select({ key: 'status-2', value: 'doing' })
 
-  expect(seen.runs).toEqual([['edit', '2', '--status=done'], ['list']])
+  expect(seen.runs).toEqual([['edit', '2', '--status=doing'], LIST])
   expect(seen.prompts).toBe(0)
   await ui.unmount()
 })
+
+test('상태 선택: 지금과 같은 값을 고르면 아무 명령도 실행하지 않음', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1), task(2, 2, { status: 'doing' })])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PLAIN)
+  seen.runs.length = 0
+  await ui.select({ key: 'status-2', value: 'doing' })
+
+  expect(seen.runs).toEqual([])
+  await ui.unmount()
+})
+
+test('상태 선택: 완료를 고르면 표에서 빠지고 끝난 할 일 영역의 맨 위에 나옴', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1), task(2, 2), done(7, HOUR)])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PLAIN)
+  // 가짜 `tooktak`은 파일을 바꾸지 않으므로 완료한 뒤의 목록을 미리 넣음.
+  seen.tasks = [task(1, 1), done(2, 0), done(7, HOUR)]
+  await ui.select({ key: 'status-2', value: 'done' })
+
+  expect(edits(seen)).toEqual([['edit', '2', '--status=done']])
+  const rows = texts(await ui.findAll({ type: 'Button', text: /^#\d+ / }))
+  expect(rows).toEqual(['#1 할 일 1', '#2 할 일 2', '#7 할 일 7'])
+  expect((await ui.find({ key: 'status-2' }))?.props.value).toBe('done')
+  // 기능 002의 되돌리기 줄은 나오지 않음.
+  expect(await ui.find({ key: 'undo' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /완료함/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('동작이 실패하면 목록을 다시 읽고 원인을 보여 줌', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1), task(2, 2)])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PLAIN)
+  seen.runs.length = 0
+  seen.failEdit = { kind: 'TaskNotFound', message: '번호 2인 할 일이 없음' }
+  seen.tasks = [task(1, 1)]
+  await ui.select({ key: 'status-2', value: 'done' })
+
+  expect(seen.runs).toEqual([['edit', '2', '--status=done'], LIST])
+  expect(await ui.find({ type: 'Text', text: /번호 2인 할 일이 없음/ })).toBeDefined()
+  expect(await ui.find({ key: 'status-2' })).toBeUndefined()
+
+  await ui.select({ key: 'status-1', value: 'doing' })
+  expect(await ui.find({ type: 'Text', text: /번호 2인 할 일이 없음/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('번호가 중복된 할 일의 동작이 거부되면 원인을 보여 줌', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1), task(2, 2)])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PLAIN)
+  // 패널이 다시 읽기 전에 바깥에서 2번의 사본이 생김.
+  seen.failEdit = {
+    kind: 'DuplicateId',
+    message: '번호 2인 할 일이 여러 개여서 처리할 수 없음',
+  }
+  seen.tasks = [task(1, 1), task(2, 2), task(2, 3, { file: 'tasks/copy.md' })]
+  await ui.select({ key: 'status-2', value: 'done' })
+
+  expect(await ui.find({ type: 'Text', text: /여러 개여서 처리할 수 없음/ })).toBeDefined()
+  expect(await ui.find({ key: 'status-2' })).toBeUndefined()
+  await ui.unmount()
+})
+
+// ---------------------------------------------------------------------------
+// 순서 버튼 (드래그를 쓸 수 없는 화면)
+// ---------------------------------------------------------------------------
 
 test('위로, 아래로, 맨 앞으로: 표의 명령을 실행함', READY, async ($, on) => {
   const seen = world(on, [task(5, 1), task(6, 2), task(7, 4)])
 
   await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount(PLAIN)
   await ui.press({ key: 'up-7' })
   await ui.press({ key: 'down-5' })
   await ui.press({ key: 'first-7' })
@@ -419,7 +406,7 @@ test('맨 앞에는 위로와 맨 앞으로를, 맨 뒤에는 아래로를 보�
   world(on, [task(5, 1), task(6, 2), task(7, 3)])
 
   await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount(PLAIN)
 
   expect(await ui.find({ key: 'up-5' })).toBeUndefined()
   expect(await ui.find({ key: 'first-5' })).toBeUndefined()
@@ -430,11 +417,25 @@ test('맨 앞에는 위로와 맨 앞으로를, 맨 뒤에는 아래로를 보�
   await ui.unmount()
 })
 
+test('끝나지 않은 할 일이 하나뿐이면 순서 버튼을 보여 주지 않음', READY, async ($, on) => {
+  world(on, [task(5, 1), done(6, HOUR)])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PLAIN)
+
+  expect(await ui.find({ key: 'status-5' })).toBeDefined()
+  const moves = (await ui.findAll({ type: 'Button' })).filter(button =>
+    /^(up|down|first)-/.test(button.key ?? ''),
+  )
+  expect(moves).toEqual([])
+  await ui.unmount()
+})
+
 test('이웃과 순서가 같을 때: 위로는 같은 값을 다시 지정하고 아래로는 한 칸 뒤를 지정함', READY, async ($, on) => {
   const seen = world(on, [task(5, 2), task(6, 2), task(7, 2)])
 
   await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount(PLAIN)
   await ui.press({ key: 'up-6' })
   await ui.press({ key: 'down-6' })
 
@@ -445,72 +446,142 @@ test('이웃과 순서가 같을 때: 위로는 같은 값을 다시 지정하�
   await ui.unmount()
 })
 
-test('동작이 실패하면 목록을 다시 읽고 원인을 보여 줌', READY, async ($, on) => {
-  const seen = world(on, [task(1, 1), task(2, 2)])
+test('동작 도중에 바깥에서 목록이 바뀌면 명령을 그대로 실행하고 최신 상태를 보여 줌', READY, async ($, on) => {
+  const seen = world(on, [task(5, 1), task(6, 2), task(7, 3)])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PLAIN)
+  seen.runs.length = 0
+  // 패널이 다시 읽기 전에 터미널에서 5번을 지우고 8번을 맨 앞에 넣음.
+  seen.tasks = [task(8, 1, { title: '밖에서 추가' }), task(7, 2), task(6, 3)]
+  await ui.press({ key: 'up-7' })
+
+  // 순서를 다시 계산하는 것은 코어이고, 패널은 결과를 다시 읽기만 함.
+  expect(seen.runs).toEqual([['edit', '7', '--order=2'], LIST])
+  expect(await ui.find({ type: 'Button', text: '#8 밖에서 추가' })).toBeDefined()
+  expect(await ui.find({ key: 'status-5' })).toBeUndefined()
+  expect(await ui.find({ key: 'up-8' })).toBeUndefined()
+  expect(await ui.find({ key: 'up-7' })).toBeDefined()
+  await ui.unmount()
+})
+
+// ---------------------------------------------------------------------------
+// 끝난 할 일 영역 (User Story 2)
+// ---------------------------------------------------------------------------
+
+test('끝난 할 일: 표 아래에 끝난 시각이 늦은 것부터 끝난 날짜와 함께 보여 줌', READY, async ($, on) => {
+  world(on, [
+    task(1, 1),
+    done(5, 30 * HOUR),
+    cancelled(6, HOUR),
+    done(7, 4 * 24 * HOUR),
+  ])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PLAIN)
+
+  expect(await ui.find({ type: 'Text', text: '끝난 할 일 (최근 3일)' })).toBeDefined()
+  const rows = texts(await ui.findAll({ type: 'Button', text: /^#\d+ / }))
+  // 4일 전에 완료한 7번은 어느 영역에도 나오지 않음.
+  expect(rows).toEqual(['#1 할 일 1', '#6 할 일 6', '#5 할 일 5'])
+  expect((await ui.find({ key: 'status-6' }))?.props.value).toBe('cancelled')
+  expect((await ui.find({ key: 'status-5' }))?.props.value).toBe('done')
+  // 6번은 12-06 11:00에, 5번은 12-05 06:00에 끝남 (한국 시각 기준의 날짜는 화면의 시간대에 따름).
+  const dates = texts(await ui.findAll({ type: 'Text', text: /^12-0\d$/ }))
+  expect(dates).toHaveLength(2)
+  await ui.unmount()
+})
+
+test('끝난 할 일: 행에 순서 버튼을 보여 주지 않음', READY, async ($, on) => {
+  world(on, [task(1, 1), task(2, 2), done(5, HOUR), done(6, 2 * HOUR)])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PLAIN)
+
+  for (const id of [5, 6]) {
+    expect(await ui.find({ key: `up-${id}` })).toBeUndefined()
+    expect(await ui.find({ key: `down-${id}` })).toBeUndefined()
+    expect(await ui.find({ key: `first-${id}` })).toBeUndefined()
+  }
+  expect(await ui.find({ key: 'down-1' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('끝난 할 일: 최근 3일 안에 끝난 것이 없으면 영역을 보여 주지 않음', READY, async ($, on) => {
+  world(on, [task(1, 1), done(7, 4 * 24 * HOUR)])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PLAIN)
+
+  expect(await ui.find({ type: 'Text', text: /끝난 할 일/ })).toBeUndefined()
+  expect(await ui.find({ key: 'status-7' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('끝난 할 일: 끝나지 않은 할 일이 없어도 영역은 보여 줌', READY, async ($, on) => {
+  world(on, [done(5, HOUR)])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: '할 일이 없음' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '끝난 할 일 (최근 3일)' })).toBeDefined()
+  expect(await ui.find({ key: 'status-5' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('끝난 할 일: 상태를 할 일로 바꾸면 되돌리는 명령을 실행함', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1), done(5, HOUR)])
 
   await $.command.run(OPEN)
   const ui = await $.ui.mount(PANE)
   seen.runs.length = 0
-  seen.failEdit = { kind: 'TaskNotFound', message: '번호 2인 할 일이 없음' }
-  seen.tasks = [task(1, 1)]
-  await ui.press({ key: 'done-2' })
+  seen.tasks = [task(1, 1), task(5, 2)]
+  await ui.select({ key: 'status-5', value: 'todo' })
 
-  expect(seen.runs).toEqual([['edit', '2', '--status=done'], ['list']])
-  expect(await ui.find({ type: 'Text', text: /번호 2인 할 일이 없음/ })).toBeDefined()
-  expect(await ui.find({ key: 'done-2' })).toBeUndefined()
-  expect(await ui.find({ key: 'undo' })).toBeUndefined()
-
-  await ui.press({ key: 'done-1' })
-  expect(await ui.find({ type: 'Text', text: /번호 2인 할 일이 없음/ })).toBeUndefined()
+  expect(seen.runs).toEqual([['edit', '5', '--status=todo'], LIST])
+  expect(await ui.find({ type: 'Text', text: /끝난 할 일/ })).toBeUndefined()
+  expect(seen.prompts).toBe(0)
   await ui.unmount()
 })
 
-test('완료 되돌리기: 이전 상태와 순서로 되돌림', READY, async ($, on) => {
-  const seen = world(on, [task(1, 1), task(2, 2, { status: 'doing' })])
-
-  await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
-  await ui.press({ key: 'done-2' })
-  seen.tasks = [task(1, 1)]
-
-  expect(await ui.find({ type: 'Text', text: '#2 할 일 2 완료함' })).toBeDefined()
-  await ui.press({ key: 'undo' })
-
-  expect(edits(seen)).toEqual([
-    ['edit', '2', '--status=done'],
-    ['edit', '2', '--status=doing', '--order=2'],
-  ])
-  expect(await ui.find({ key: 'undo' })).toBeUndefined()
-  await ui.unmount()
-})
-
-test('완료 되돌리기: 다른 할 일을 완료하면 새 항목으로 바뀜', READY, async ($, on) => {
-  world(on, [task(1, 1), task(2, 2)])
-
-  await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
-  await ui.press({ key: 'done-1' })
-  await ui.press({ key: 'done-2' })
-
-  expect(await ui.find({ type: 'Text', text: /#1 .*완료함/ })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: '#2 할 일 2 완료함' })).toBeDefined()
-  await ui.unmount()
-})
-
-test('완료 되돌리기: 30초가 지나면 치움', READY, async ($, on) => {
-  const { clock } = world(on, [task(1, 1), task(2, 2)])
+test('끝난 할 일: 끝난 지 72시간이 넘으면 다음에 읽을 때 사라짐', READY, async ($, on) => {
+  const { clock } = world(on, [task(1, 1), done(5, 72 * HOUR - 60_000)])
 
   await $.session.start(START)
   await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
-  await ui.press({ key: 'done-1' })
+  const ui = await $.ui.mount(PLAIN)
+  expect(await ui.find({ key: 'status-5' })).toBeDefined()
 
-  await clock.advance(28_000)
-  expect(await ui.find({ key: 'undo' })).toBeDefined()
+  await clock.advance(58_000)
+  expect(await ui.find({ key: 'status-5' })).toBeDefined()
   await clock.advance(4_000)
-  expect(await ui.find({ key: 'undo' })).toBeUndefined()
+  expect(await ui.find({ key: 'status-5' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /끝난 할 일/ })).toBeUndefined()
   await ui.unmount()
 })
+
+test('끝난 할 일: 50개를 보여 주고 더 보기로 나머지를 보여 줌', READY, async ($, on) => {
+  world(on, [
+    task(1, 1),
+    ...Array.from({ length: 51 }, (_, i) => done(100 + i, (i + 1) * 60_000)),
+  ])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PLAIN)
+
+  expect(await ui.findAll({ type: 'Button', text: /^#1\d\d / })).toHaveLength(50)
+  expect((await ui.find({ key: 'more-finished' }))?.text).toContain('1개')
+  expect(await ui.find({ key: 'more' })).toBeUndefined()
+  await ui.press({ key: 'more-finished' })
+  expect(await ui.findAll({ type: 'Button', text: /^#1\d\d / })).toHaveLength(51)
+  expect(await ui.find({ key: 'more-finished' })).toBeUndefined()
+  await ui.unmount()
+})
+
+// ---------------------------------------------------------------------------
+// 다시 읽기
+// ---------------------------------------------------------------------------
 
 test('패널을 연 뒤 2초마다 목록을 다시 읽어 바깥의 변경을 반영함', READY, async ($, on) => {
   const seen = world(on, [task(1, 1)])
@@ -521,18 +592,18 @@ test('패널을 연 뒤 2초마다 목록을 다시 읽어 바깥의 변경을 �
   expect(seen.runs).toEqual([])
 
   await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount(PLAIN)
   seen.runs.length = 0
   seen.tasks = [task(1, 1), task(2, 2, { title: '밖에서 추가' })]
   await clock.advance(4_000)
 
-  expect(seen.runs).toEqual([['list'], ['list']])
+  expect(seen.runs).toEqual([LIST, LIST])
   expect(await ui.find({ type: 'Button', text: '#2 밖에서 추가' })).toBeDefined()
   await ui.unmount()
 })
 
 test('다시 읽은 내용이 같으면 상태를 쓰지 않음', READY, async ($, on) => {
-  const { clock } = world(on, [task(1, 1)])
+  const { clock } = world(on, [task(1, 1), done(5, HOUR)])
   let writes = 0
   on('state.set', (_, e, next) => {
     writes += 1
@@ -547,6 +618,24 @@ test('다시 읽은 내용이 같으면 상태를 쓰지 않음', READY, async (
 
   expect(writes).toBe(before)
 })
+
+test('add 도구가 끝나면 열린 패널의 목록을 바로 다시 읽음', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1)])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PLAIN)
+  seen.runs.length = 0
+  seen.tasks = [task(1, 1), task(2, 2)]
+  await $.tool.run({ tool: 'mcp__tooktak__add', tool_use_id: 't', title: '할 일 2' })
+
+  expect(seen.runs).toEqual([['add', '--', '할 일 2'], LIST])
+  expect(await ui.find({ key: 'status-2' })).toBeDefined()
+  await ui.unmount()
+})
+
+// ---------------------------------------------------------------------------
+// 상세 보기
+// ---------------------------------------------------------------------------
 
 test('상세 보기: show를 실행하고 모든 항목을 보여 줌', READY, async ($, on) => {
   const seen = world(on, [
@@ -566,7 +655,7 @@ test('상세 보기: show를 실행하고 모든 항목을 보여 줌', READY, a
   ])
 
   await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount(PLAIN)
   seen.runs.length = 0
   await ui.press({ key: 'open-3' })
 
@@ -587,11 +676,24 @@ test('상세 보기: show를 실행하고 모든 항목을 보여 줌', READY, a
   expect(seen.opened).toEqual([
     ['open', '/s/attachments/0003/공지 캡처.png'],
   ])
-  expect(await ui.find({ key: 'done-1' })).toBeUndefined()
+  expect(await ui.find({ key: 'status-1' })).toBeUndefined()
   expect(seen.prompts).toBe(0)
 
   await ui.press({ key: 'back' })
-  expect(await ui.find({ key: 'done-1' })).toBeDefined()
+  expect(await ui.find({ key: 'status-1' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('상세 보기: 끝난 할 일도 제목을 누르면 열림', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1), done(5, HOUR, { title: '끝낸 일' })])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+  seen.runs.length = 0
+  await ui.press({ key: 'open-5' })
+
+  expect(seen.runs).toEqual([['show', '5']])
+  expect(await ui.find({ type: 'Text', text: '#5 끝낸 일' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -601,7 +703,7 @@ test('상세 보기 중인 할 일이 없어지면 목록으로 돌아감', READ
 
   await $.session.start(START)
   await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount(PLAIN)
   await ui.press({ key: 'open-3' })
   expect(await ui.find({ key: 'back' })).toBeDefined()
 
@@ -609,22 +711,38 @@ test('상세 보기 중인 할 일이 없어지면 목록으로 돌아감', READ
   await clock.advance(2_000)
 
   expect(await ui.find({ key: 'back' })).toBeUndefined()
-  expect(await ui.find({ key: 'done-1' })).toBeDefined()
+  expect(await ui.find({ key: 'status-1' })).toBeDefined()
   await ui.unmount()
 })
 
-test('add 도구가 끝나면 열린 패널의 목록을 바로 다시 읽음', READY, async ($, on) => {
-  const seen = world(on, [task(1, 1)])
+// ---------------------------------------------------------------------------
+// 화면별 분기와 화면 모듈이 보낸 값 (User Story 3)
+// ---------------------------------------------------------------------------
+
+test('화면별 분기: 터미널과 데스크톱은 화면 모듈로, 그 밖의 화면은 버튼이 있는 표로 그림', READY, async ($, on) => {
+  world(on, [task(1, 1), task(2, 2), done(5, HOUR)])
 
   await $.command.run(OPEN)
-  const ui = await $.ui.mount(PANE)
-  seen.runs.length = 0
-  seen.tasks = [task(1, 1), task(2, 2)]
-  await $.tool.run({ tool: 'mcp__tooktak__add', tool_use_id: 't', title: '할 일 2' })
-
-  expect(seen.runs).toEqual([['add', '--', '할 일 2'], ['list']])
-  expect(await ui.find({ key: 'done-2' })).toBeDefined()
-  await ui.unmount()
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    const client = await ui.find({ type: 'Client', key: 'table' })
+    expect(client?.props.module).toContain('table.tsx')
+    expect(await ui.find({ type: 'Select', key: 'status-1', in: 'table' })).toBeDefined()
+    // 드래그를 쓰는 화면에는 순서 버튼이 없음.
+    expect(await ui.find({ key: 'down-1' })).toBeUndefined()
+    expect(await ui.find({ key: 'down-1', in: 'table' })).toBeUndefined()
+    // 끝난 할 일 영역은 화면 모듈 밖에 그림.
+    expect(await ui.find({ type: 'Select', key: 'status-5' })).toBeDefined()
+    await ui.unmount()
+  }
+  for (const surface of ['vscode', 'mobile'] as const) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    expect(await ui.find({ type: 'Client' })).toBeUndefined()
+    expect(await ui.find({ key: 'down-1' })).toBeDefined()
+    expect(await ui.find({ key: 'up-2' })).toBeDefined()
+    expect(await ui.find({ key: 'first-2' })).toBeDefined()
+    await ui.unmount()
+  }
 })
 
 test('목록과 상세 보기가 모든 화면 종류에서 그려짐', READY, async ($, on) => {
@@ -634,15 +752,93 @@ test('목록과 상세 보기가 모든 화면 종류에서 그려짐', READY, a
       links: ['https://example.com/a'],
       attachments: [{ path: 'attachments/0002/a.png', exists: true }],
     }),
+    done(5, HOUR),
   ])
 
   await $.command.run(OPEN)
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect(await ui.find({ key: 'done-1' })).toBeDefined()
+    expect(await ui.find({ key: 'status-5' })).toBeDefined()
     await ui.press({ key: 'open-2' })
     expect(await ui.find({ key: 'file-0' })).toBeDefined()
     await ui.press({ key: 'back' })
     await ui.unmount()
   }
+})
+
+test('화면 모듈이 보낸 값: 위로 옮기면 놓은 행의 순서를, 아래로 옮기면 그다음 순서를 지정함', READY, async ($, on) => {
+  const seen = world(on, [task(5, 1), task(6, 2), task(7, 4), task(8, 5)])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+  seen.runs.length = 0
+  await ui.post({ kind: 'move', id: 8, to: 6 })
+  await ui.post({ kind: 'move', id: 5, to: 7 })
+
+  expect(seen.runs).toEqual([
+    ['edit', '8', '--order=2'],
+    LIST,
+    ['edit', '5', '--order=5'],
+    LIST,
+  ])
+  expect(seen.prompts).toBe(0)
+  await ui.unmount()
+})
+
+test('화면 모듈이 보낸 값: 상태는 지금과 다를 때만 바꾸고 제목은 상세 보기를 엶', READY, async ($, on) => {
+  const seen = world(on, [task(5, 1), task(6, 2, { status: 'doing' })])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+  seen.runs.length = 0
+  await ui.post({ kind: 'status', id: 6, value: 'doing' })
+  expect(seen.runs).toEqual([])
+
+  await ui.post({ kind: 'status', id: 6, value: 'done' })
+  expect(seen.runs).toEqual([['edit', '6', '--status=done'], LIST])
+
+  seen.runs.length = 0
+  await ui.post({ kind: 'open', id: 5 })
+  expect(seen.runs).toEqual([['show', '5']])
+  expect(await ui.find({ key: 'back' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('화면 모듈이 보낸 값: 지금의 표와 맞지 않으면 실행하지 않고 다시 읽기만 함', READY, async ($, on) => {
+  const seen = world(on, [
+    task(5, 1),
+    task(6, 2),
+    task(9, 3, { file: 'tasks/0009.md' }),
+    task(9, 4, { file: 'tasks/copy.md' }),
+    done(20, HOUR),
+  ])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+  const wrong: JsonValue[] = [
+    { kind: 'move', id: 5, to: 99 },
+    { kind: 'move', id: 99, to: 5 },
+    { kind: 'move', id: 5, to: 5 },
+    // 번호가 중복된 행으로는 옮기지 않고, 그 행도 옮기지 않음.
+    { kind: 'move', id: 5, to: 9 },
+    { kind: 'move', id: 9, to: 5 },
+    // 끝난 할 일은 표에 없음.
+    { kind: 'move', id: 5, to: 20 },
+    { kind: 'status', id: 5, value: 'archived' },
+    { kind: 'status', id: 99, value: 'done' },
+    { kind: 'status', id: 9, value: 'done' },
+    { kind: 'purge', id: 5 },
+    { kind: 'move', id: '5', to: 6 },
+    { kind: 'open', id: 99 },
+    'move',
+    null,
+    [],
+  ]
+  for (const data of wrong) {
+    seen.runs.length = 0
+    await ui.post(data)
+    expect(seen.runs).toEqual([LIST])
+  }
+  expect(await ui.find({ key: 'back' })).toBeUndefined()
+  await ui.unmount()
 })

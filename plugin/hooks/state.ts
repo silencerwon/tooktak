@@ -4,31 +4,41 @@ import type { EngineInterface } from 'claude-code'
 import type {
   PanelState,
   Problem,
+  Status,
+  TableMessage,
   TaskDetail,
   TaskSummary,
-  UndoEntry,
 } from '../types'
 import { connectionOf, run } from './cli'
 import type { Config } from './cli'
+import { repeatedIds, split } from './finished'
 
 export const PAGE = 50
 export const TICK_MS = 2000
-const UNDO_MS = 30_000
+
+export const STATUSES: readonly Status[] = [
+  'inbox',
+  'todo',
+  'doing',
+  'done',
+  'cancelled',
+]
 
 export const EMPTY: PanelState = {
   isOpen: false,
   connection: 'not_set',
   tasks: [],
+  finished: [],
   problems: [],
   shown: PAGE,
+  shownFinished: PAGE,
   selected: null,
-  lastDone: null,
   error: null,
 }
 
 // 항목의 모양을 바꾸면 이 꼬리표도 바꿈: 다시 불러올 때 이전 값을 버리게 함.
 export const panel = atom({ plugin: 'tooktak', key: 'panel' } as const, EMPTY, {
-  shape: 'panel-2',
+  shape: 'panel-3',
 })
 
 /** 패널 상태를 읽음. 그리는 동안 읽으면 값이 바뀔 때 패널이 다시 그려짐. */
@@ -42,19 +52,20 @@ const list = <T>(value: unknown): T[] =>
 /** 다시 읽기가 바꾸는 항목. 내용이 같으면 상태를 쓰지 않으려고 따로 묶음. */
 type Read = Pick<
   PanelState,
-  'connection' | 'tasks' | 'problems' | 'selected' | 'lastDone'
+  'connection' | 'tasks' | 'finished' | 'problems' | 'selected'
 >
 
 const pick = (state: PanelState): Read => ({
   connection: state.connection,
   tasks: state.tasks,
+  finished: state.finished,
   problems: state.problems,
   selected: state.selected,
-  lastDone: state.lastDone,
 })
 
 /**
- * `tooktak list --json`을 다시 읽어 패널 상태를 실제와 맞춤.
+ * `tooktak list --all --json`을 다시 읽어 패널 상태를 실제와 맞춤.
+ * 결과는 끝나지 않은 할 일과 최근에 끝난 할 일로 나눔.
  * 상세 보기 중이면 그 할 일도 다시 읽고, 없어졌으면 목록으로 돌아감.
  * 내용이 달라졌거나 `patch`가 있을 때만 상태를 씀.
  */
@@ -64,8 +75,11 @@ export async function refresh(
   patch: Partial<PanelState> = {},
 ): Promise<void> {
   const before = { ...(await read($, panel)), ...patch }
-  const out = await run($, config, ['list'])
+  const out = await run($, config, ['list', '--all'])
   const now = await $.clock.now()
+  const parts = out.ok ? split(list<TaskSummary>(out.data.tasks), now) : null
+  // 연결과 무관한 실패면 이전 목록을 그대로 둠.
+  const kept = connectionOf(out) === 'ready'
 
   let selected = before.selected
   if (out.ok && selected !== null) {
@@ -77,18 +91,10 @@ export async function refresh(
 
   const after: Read = {
     connection: connectionOf(out),
-    // 연결과 무관한 실패면 이전 목록을 그대로 둠.
-    tasks: out.ok
-      ? list<TaskSummary>(out.data.tasks)
-      : connectionOf(out) === 'ready'
-        ? before.tasks
-        : [],
+    tasks: parts !== null ? parts.tasks : kept ? before.tasks : [],
+    finished: parts !== null ? parts.finished : kept ? before.finished : [],
     problems: out.ok ? list<Problem>(out.data.problems) : [],
     selected: out.ok ? selected : null,
-    lastDone:
-      before.lastDone !== null && now >= before.lastDone.expiresAt
-        ? null
-        : before.lastDone,
   }
   const hasPatch = Object.keys(patch).length > 0
   if (!hasPatch && JSON.stringify(after) === JSON.stringify(pick(before))) {
@@ -130,44 +136,20 @@ async function act(
   )
 }
 
-export async function complete(
+/**
+ * 할 일의 상태를 바꿈. 지금과 같은 값이면 명령을 실행하지 않음.
+ * 완료 시각과 순서는 코어가 상태 전환 규칙에 따라 정함.
+ */
+export async function setStatus(
   $: EngineInterface,
   config: Config,
-  task: TaskSummary,
+  id: number,
+  current: Status,
+  value: string,
 ): Promise<void> {
-  const now = await $.clock.now()
-  const entry: UndoEntry | null =
-    task.order === null
-      ? null
-      : {
-          id: task.id,
-          title: task.title,
-          status: task.status,
-          order: task.order,
-          expiresAt: now + UNDO_MS,
-        }
+  if (value === current || !STATUSES.includes(value as Status)) return
 
-  await act($, config, ['edit', String(task.id), '--status=done'], {
-    lastDone: entry,
-  })
-}
-
-export async function undo(
-  $: EngineInterface,
-  config: Config,
-  entry: UndoEntry,
-): Promise<void> {
-  await act(
-    $,
-    config,
-    [
-      'edit',
-      String(entry.id),
-      `--status=${entry.status}`,
-      `--order=${entry.order}`,
-    ],
-    { lastDone: null },
-  )
+  await act($, config, ['edit', String(id), `--status=${value}`])
 }
 
 /** 할 일의 순서를 `order`로 지정함. 밀어내는 규칙은 코어에 있음. */
@@ -211,6 +193,76 @@ export async function more($: EngineInterface): Promise<void> {
     ...old,
     shown: old.shown + PAGE,
   }))
+}
+
+export async function moreFinished($: EngineInterface): Promise<void> {
+  await update($, panel, (old): PanelState => ({
+    ...old,
+    shownFinished: old.shownFinished + PAGE,
+  }))
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** 화면 모듈이 보낸 값을 읽음. 모양이 맞지 않으면 `null`. */
+const parse = (data: unknown): TableMessage | null => {
+  if (!isObject(data) || !Number.isInteger(data.id)) return null
+  const id = data.id as number
+  if (data.kind === 'open') return { kind: 'open', id }
+  if (data.kind === 'move' && Number.isInteger(data.to)) {
+    return { kind: 'move', id, to: data.to as number }
+  }
+  if (data.kind === 'status' && STATUSES.includes(data.value as Status)) {
+    return { kind: 'status', id, value: data.value as Status }
+  }
+
+  return null
+}
+
+/**
+ * 표를 그리는 화면 모듈이 보낸 값을 처리함.
+ * 값은 코드가 보낸 입력이므로 지금의 패널 상태와 맞을 때만 명령을 실행하고,
+ * 맞지 않으면 저장 폴더를 다시 읽기만 함.
+ */
+export async function handleMessage(
+  $: EngineInterface,
+  config: Config,
+  data: unknown,
+): Promise<void> {
+  const state = await read($, panel)
+  const message = parse(data)
+  const repeated = repeatedIds(state.tasks)
+  // 번호가 같은 할 일은 어느 파일을 바꿀지 정할 수 없으므로 찾지 않음.
+  const find = (id: number): TaskSummary | undefined =>
+    repeated.has(id) ? undefined : state.tasks.find(task => task.id === id)
+  const task = message === null ? undefined : find(message.id)
+
+  if (message === null || task === undefined) {
+    await refresh($, config)
+
+    return
+  }
+  if (message.kind === 'open') {
+    await select($, config, task.id)
+
+    return
+  }
+  if (message.kind === 'status') {
+    if (message.value === task.status) return
+    await setStatus($, config, task.id, task.status, message.value)
+
+    return
+  }
+  const target = find(message.to)
+  if (target === undefined || target === task || target.order === null) {
+    await refresh($, config)
+
+    return
+  }
+  // 코어는 지정한 자리에 끼워 넣고 뒤를 밀므로, 아래로 옮길 때는 한 칸 뒤를 지정함.
+  const isUp = state.tasks.indexOf(task) > state.tasks.indexOf(target)
+  await reorder($, config, task.id, isUp ? target.order : target.order + 1)
 }
 
 /**

@@ -2,9 +2,9 @@ import type { Register } from 'claude-code'
 
 import { readConfig } from './cli'
 import { PANE, registerCommands, runCommand } from './commands'
-import { renderPanel } from './panel'
+import { TABLE, renderPanel } from './panel'
 import { clearInbox, collect, createVault } from './pasted'
-import { TICK_MS, refreshIfOpen } from './state'
+import { TICK_MS, handleMessage, refreshIfOpen } from './state'
 import { answer, registerTools } from './tools'
 
 export const register: Register = (on, options) => {
@@ -39,6 +39,14 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) =>
     renderPanel($, e, config),
   )
+
+  // 표를 그리는 화면 모듈이 보낸 상태 변경, 순서 변경, 상세 보기.
+  on('ui.message', async ($, e, next) => {
+    if (e.requestId !== PANE || e.element !== TABLE) return next(e)
+    await handleMessage($, config, e.data)
+
+    return {}
+  })
 
   // tool.run은 정확한 이름으로만 걸리므로 도구마다 이름을 그대로 적음.
   on('tool.run', { tool: 'mcp__tooktak__list' }, ($, e) =>

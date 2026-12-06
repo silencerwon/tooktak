@@ -30,24 +30,49 @@ export type TaskDetail = TaskSummary & {
 /** `tooktak list --json`의 `problems` 항목. */
 export type Problem = { kind: string; file: string; message: string }
 
-/** 방금 완료한 할 일을 되돌리는 데 필요한 값. */
-export type UndoEntry = {
+/** 최근에 끝난 할 일. `endedAt`은 완료 시각, 없으면 수정 시각. */
+export type FinishedTask = TaskSummary & { endedAt: string }
+
+/** 표의 한 행. 화면 모듈에 넘기므로 화면에 필요한 값만 담음. */
+export type TableRow = {
   id: number
   title: string
   status: Status
-  order: number
-  expiresAt: number
+  order: number | null
+  /** 보여 줄 마감일. 없으면 빈 글. */
+  due: string
+  isOverdue: boolean
+  /** 번호가 다른 할 일과 같은지. 참이면 상태 선택과 손잡이를 주지 않음. */
+  isRepeated: boolean
 }
+
+export type StatusOption = { value: Status; label: string }
+
+/** hooks 모듈이 표를 그리는 화면 모듈에 넘기는 값. */
+export type TableProps = {
+  rows: TableRow[]
+  options: StatusOption[]
+  widths: { handle: number; status: number; due: number }
+}
+
+/** 화면 모듈이 hooks 모듈에 보내는 값. 받는 쪽에서 검증함. */
+export type TableMessage =
+  | { kind: 'status'; id: number; value: Status }
+  | { kind: 'move'; id: number; to: number }
+  | { kind: 'open'; id: number }
 
 export type PanelState = {
   /** `/tooktak`으로 패널을 연 적이 있는지. 열기 전에는 주기적으로 읽지 않음. */
   isOpen: boolean
   connection: Connection
+  /** 끝나지 않은 할 일. 코어가 돌려준 순서. */
   tasks: TaskSummary[]
+  /** 끝난 지 72시간이 지나지 않은 할 일. 끝난 시각이 늦은 것부터. */
+  finished: FinishedTask[]
   problems: Problem[]
   shown: number
+  shownFinished: number
   selected: TaskDetail | null
-  lastDone: UndoEntry | null
   error: string | null
 }
 
