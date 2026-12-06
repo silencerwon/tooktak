@@ -96,7 +96,7 @@
 - [x] T024 [US2] 완료, 위로, 아래로, 맨 앞으로 버튼의 처리와 완료 되돌리기를 `plugin/hooks/panel.tsx`에 구현 (`research.md` R7, R9)
 - [x] T025 [US2] 2초 주기의 목록 다시 읽기를 `plugin/hooks/state.ts`에 구현하고, 도구 호출이 끝나면 바로 다시 읽도록 `plugin/hooks/tools.ts`에 연결
 - [x] T026 [US2] 상세 보기 화면(원문 링크, 첨부 파일의 "열기" 버튼, "(파일 없음)" 표시, 원문 텍스트, 대화에서 수정하라는 안내)을 `plugin/hooks/panel.tsx`에 구현 (`research.md` R8)
-- [ ] T027 [US2] `claude plugin test plugin`으로 T019~T021의 테스트가 통과하는지 확인하고 `quickstart.md`의 수동 검증 4를 실행 (자동 테스트는 통과함, 수동 검증 4는 패널을 화면에서 봐야 하므로 사용자가 실행)
+- [x] T027 [US2] `claude plugin test plugin`으로 T019~T021의 테스트가 통과하는지 확인하고 `quickstart.md`의 수동 검증 4를 실행 (자동 테스트는 통과함, 사용자가 2026-12-06에 설치한 플러그인의 패널에서 버튼을 눌러 확인함)
 
 **Checkpoint**: 던져서 등록한 할 일을 패널에서 보고 처리하는 상태
 
@@ -118,7 +118,7 @@
 - [x] T030 [US4] `/tooktak store` 명령(값 알려 주기, 지정, 확인을 거친 폴더 생성)을 `plugin/hooks/commands.ts`에 구현 (`research.md` R10)
 - [x] T031 [US4] 연결 상태별 안내 문구(원인과 해결 방법)를 `plugin/hooks/cli.ts`에 정리하고 도구의 오류와 패널의 안내가 같은 문구를 쓰게 함
 - [x] T032 [P] [US4] 설치(명령줄 도구, 플러그인), 저장 폴더 지정, `bin` 설정, 사용법을 `plugin/README.md`에 작성
-- [ ] T033 [US4] `claude plugin test plugin`으로 T028, T029의 테스트가 통과하는지 확인하고 `quickstart.md`의 수동 검증 1을 실행
+- [ ] T033 [US4] `claude plugin test plugin`으로 T028, T029의 테스트가 통과하는지 확인하고 `quickstart.md`의 수동 검증 1을 실행 (자동 테스트는 통과함, 사용자가 2026-12-06에 "만들기" 질문과 저장 폴더 지정을 확인함, 재실행 뒤 유지는 확인하지 않음)
   - 자동 테스트 81개 통과, 실제 세션에서 `/tooktak store`의 값 알려 주기와 거절 경로 확인함
   - 남은 것: 화면에서 "만들기"를 골라 폴더를 만들고 설정에 저장하는 것, 다시 실행한 뒤 값이 유지되는 것 (사용자가 화면에서 확인해야 함)
 
