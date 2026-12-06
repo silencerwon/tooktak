@@ -84,7 +84,7 @@ $T --store "$W/mac" show 1
 $T --store "$W/mac" add "지울 할 일"
 N=$($T --store "$W/mac" list --json | python3 -c 'import json,sys; print(max(t["id"] for t in json.load(sys.stdin)["tasks"]))')
 rm -rf "$W/phone" && cp -R "$W/mac" "$W/phone"
-$T --store "$W/mac" remove $N
+$T --store "$W/mac" rm $N
 sleep 1
 $T --store "$W/phone" edit $N --detail "삭제한 뒤에 고침"
 cp -Rn "$W/phone/tasks/." "$W/mac/tasks/"
@@ -118,12 +118,32 @@ diff "$W/before" "$W/after"
 ### 1-6. 성능 (SC-007, SC-012)
 
 ```bash
-cargo test --release -p tooktak-core --test perf -- --nocapture
+cargo test --release -p tooktak-core --test perf -- --ignored --nocapture
 ```
 
 - 기대하는 결과
   - 할 일 1,000개에서 정리를 포함한 목록 조회가 기능 001의 기준 안에 끝남
   - 번호가 겹친 할 일 100쌍의 정리가 1초 안에 끝남
+
+### 1-7. 이 컴퓨터의 폴더를 Drive 대신 쓰는 동기화 (User Story 5)
+
+```bash
+export TOOKTAK_STATE_DIR="$W/state"
+rm -rf "$W/phone" && mkdir -p "$W/phone/tasks"
+$T --store "$W/mac" sync connect --local-dir "$W/drive"
+$T --store "$W/phone" sync connect --local-dir "$W/drive"
+$T --store "$W/phone" add "휴대폰의 새 할 일"
+$T --store "$W/mac" add "Mac의 새 할 일"
+for S in phone mac phone mac; do $T --store "$W/$S" sync; done
+diff -r "$W/mac/tasks" "$W/phone/tasks"
+$T --store "$W/mac" sync status
+```
+
+- 기대하는 결과
+  - 두 번째 `sync`가 번호를 다시 주었다고 알림
+  - 마지막 `sync`의 올림과 받음이 모두 0
+  - `diff`의 출력이 없음
+  - `sync status`가 "연결됨"과 "올릴 변경: 0"을 보여 줌
 
 ## 2부. Google Cloud 설정 (사용자가 직접 함)
 
@@ -240,4 +260,16 @@ $T --store "$S" list
 
 | 날짜 | 절차 | 결과 |
 |---|---|---|
-| | | |
+| 2026-12-07 | 기준 (T001, 구현 전의 main `4b9815a`) | `cargo test --workspace` 통과: CLI 43, 코어 단위 76, external_edit 11, roundtrip 3, 플러그인 테스트 132개 통과 |
+| 2026-12-07 | `cargo test --workspace` | 통과: CLI 57, 코어 단위 124, converge 5, external_edit 11, roundtrip 3, drive 단위 15, drive 통합 13 |
+| 2026-12-07 | `cargo clippy --workspace --all-targets` | 경고 없음 |
+| 2026-12-07 | `claude plugin test plugin`, `claude plugin validate plugin` | 141개 통과, 형식 오류 없음 (아이콘이 없다는 디렉터리 제출용 안내만 있음) |
+| 2026-12-07 | 1-1 번호 겹침 | 기대대로: 2번과 3번, `renumbered` 한 건, `prev_ids` `[2]`, 수렴 확인의 `diff` 출력 없음 |
+| 2026-12-07 | 1-2 갈라진 사본 | 기대대로: 마감일 2026-12-20, `conflicts`에 `1.1`, 되살린 뒤 제목이 "Mac에서 고친 제목" |
+| 2026-12-07 | 1-3 삭제와 수정의 엇갈림 | 기대대로: 목록에 남음, `kept_after_trash` 한 건, 휴지통이 비어 있음 |
+| 2026-12-07 | 1-4 겹침이 없을 때 | `diff` 출력 없음 |
+| 2026-12-07 | 1-5 기능 001의 저장 폴더 | `uid` 줄만 더해짐, 두 사본의 결과가 같음 |
+| 2026-12-07 | 1-6 성능 (릴리스) | 1,000개 목록 조회 72ms, 겹침 없는 로드 38ms, 100쌍 정리 0.91~0.93초 (기준 1초에 가까움: 파일 100개를 디스크에 확정하는 시간이 대부분임) |
+| 2026-12-07 | 1-7 폴더를 Drive 대신 쓰는 동기화 | 기대대로: 번호 다시 주기 알림, 마지막 `sync`가 0건, `diff` 출력 없음 |
+| 2026-12-07 | 비밀 값 점검 (T060) | 저장소와 동기화 기록에서 토큰, 보안 비밀, 클라이언트 ID 모양의 글이 발견되지 않음 (`grep`), 실제 계정의 출력 점검은 하지 않음 |
+| | 2부, 3-1 ~ 3-8 (실제 계정) | 실행하지 않음: Google Cloud 설정(T003)이 먼저 필요함 |

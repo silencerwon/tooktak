@@ -54,7 +54,9 @@
 
 ### `list`의 동기화 요약
 
-- JSON의 `sync` 객체 (연결하지 않은 저장 폴더에서는 `connected`만 넣음)
+- JSON의 `sync` 객체 (연결하지 않은 저장 폴더에서는 `connected`와 `conflicts`만 넣음)
+  - 충돌 보관함의 사본은 동기화 없이도 생기므로 `conflicts`는 항상 넣음
+  - `last_error`는 `null`이거나 `{ "kind", "message", "at" }`
 
 ```json
 { "connected": true, "last_sync": "2026-12-07T09:00:00+09:00",
@@ -121,6 +123,12 @@
 - 요청하는 권한은 `https://www.googleapis.com/auth/drive.file` 하나뿐임
 - 클라이언트 보안 비밀과 토큰을 명령의 인자, 환경 변수, 출력으로 다루지 않음
 - 이름이 같은 Tooktak 폴더가 둘 이상 보이면 만든 시각이 가장 이른 폴더를 쓰고 그 사실을 알림
+- 결과: `sync` 명령의 결과에 `folder`(폴더 이름)와 `folders_with_this_name`(보이는 같은 이름의 폴더 수)을 더함
+- 로그인 주소는 `http://127.0.0.1:<포트>/start`이고 이 주소가 Google의 로그인 화면으로 넘김
+  - 클라이언트 ID가 명령의 인자와 출력에 나오지 않음
+- 시험용 옵션 `--local-dir <경로>` (도움말에 나오지 않음)
+  - Google Drive 대신 이 컴퓨터의 폴더와 동기화함: 로그인과 키체인을 쓰지 않음
+  - 계정 없이 명령과 플러그인을 시험하는 용도임, 동기화 기록의 `folder_id`가 `dir:<경로>`가 됨
 
 ### `tooktak sync disconnect`
 
@@ -137,7 +145,7 @@
 {
   "ok": true,
   "sync": { "uploaded": 2, "downloaded": 3, "removed_local": 0, "removed_remote": 1,
-            "kept_both": 1, "failed": 0, "duration_ms": 1840 },
+            "kept_both": 1, "failed": 0, "to_upload": 0, "duration_ms": 1840, "dry_run": false },
   "reconciled": [],
   "problems": []
 }
@@ -150,7 +158,8 @@
   - 종료 코드 1
 - 받는 파일은 임시 이름으로 받은 뒤 이름을 바꿈: 받다가 만 파일이 할 일로 읽히지 않음 (FR-028)
 - 연결하지 않은 저장 폴더에서는 `NotConnected`
-- `--dry-run`: 할 동작의 수만 보여 주고 아무것도 바꾸지 않음
+- `--dry-run`: 할 동작의 수만 보여 주고 아무것도 바꾸지 않음 (결과의 `dry_run`이 `true`)
+- 로그인이 만료되었거나 Drive에 닿지 못하면 `AuthRequired`나 `Offline`으로 끝내고 원인을 동기화 기록의 `last_error`에 남김
 
 ### `tooktak sync status`
 
@@ -158,10 +167,19 @@
 - [data-model.md](../data-model.md)의 "동기화 상태" 값을 보여 줌
 - JSON: `sync` 객체 (`list`의 것과 같음)
 
+## 환경 변수
+
+| 이름 | 설명 |
+|---|---|
+| `TOOKTAK_STATE_DIR` | 기기별 동기화 기록을 두는 폴더, 없으면 `~/Library/Application Support/tooktak` (테스트가 씀) |
+
+- 토큰과 클라이언트 값은 환경 변수로 받지 않음
+
 ## 플러그인이 쓰는 방식
 
-- 세션을 시작할 때와 그 뒤 5분마다 `tooktak sync --json`을 실행함
-  - 연결하지 않은 저장 폴더(`sync.connected`가 `false`)에서는 실행하지 않음
+- 세션을 시작한 지 1초 뒤와 그 뒤 5분마다 `tooktak sync status --json`으로 연결 여부를 확인함
+  - `sync.connected`가 `true`이면 `tooktak sync --json`을 실행함
+  - 연결하지 않은 저장 폴더에서는 `sync`를 실행하지 않음
 - 패널
   - `sync.conflicts`가 1 이상이면 "충돌 보관함 N"을 보여 줌 (FR-030)
   - `sync.last_error`가 있으면 원인을 한 줄로 보여 줌
