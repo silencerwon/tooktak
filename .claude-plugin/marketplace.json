@@ -1,0 +1,11 @@
+{
+  "name": "tooktak-local",
+  "owner": { "name": "tooktak" },
+  "plugins": [
+    {
+      "name": "tooktak",
+      "source": "./plugin",
+      "description": "Tooktak 저장 폴더의 할 일을 Claude와 함께 등록하고 관리합니다."
+    }
+  ]
+}
