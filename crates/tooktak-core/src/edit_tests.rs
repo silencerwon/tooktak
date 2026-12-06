@@ -45,6 +45,24 @@ fn outside_file(dir: &tempfile::TempDir, name: &str, content: &[u8]) -> PathBuf 
 
 // ---- User Story 2 ----
 
+/// The path of a task's attachment file. The folder name ends with part of the task's
+/// identifier, so tests look the folder up by its number.
+fn at(store: &Store, id: u32, rest: &str) -> String {
+    let prefix = format!("{id:04}");
+    let folder = ["attachments", "trash/attachments"]
+        .iter()
+        .filter_map(|dir| fs::read_dir(store.root().join(dir)).ok())
+        .flat_map(|entries| entries.flatten())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .find(|name| name.starts_with(&prefix))
+        .unwrap_or_else(|| format!("{prefix}-missing"));
+    if rest.is_empty() {
+        format!("attachments/{folder}")
+    } else {
+        format!("attachments/{folder}/{rest}")
+    }
+}
+
 #[test]
 fn edit_changes_only_the_given_fields() {
     let (_dir, store) = store_with(&["관리비 납부"]);
@@ -273,19 +291,19 @@ fn add_keeps_links_source_text_and_a_copy_of_attachments() {
     };
     let added = store.add(new, now()).unwrap();
     assert_eq!(added.task.links, ["https://example.com/a"]);
-    assert_eq!(added.task.attachments, ["attachments/0001/capture.png"]);
+    assert_eq!(added.task.attachments, [at(&store, 1, "capture.png")]);
     assert_eq!(
         added.task.source_text.as_deref(),
-        Some("attachments/0001/source.txt")
+        Some(at(&store, 1, "source.txt").as_str())
     );
 
     fs::remove_file(&capture).unwrap();
     assert_eq!(
-        fs::read(store.root().join("attachments/0001/capture.png")).unwrap(),
+        fs::read(store.root().join(at(&store, 1, "capture.png"))).unwrap(),
         b"\x89PNG fake"
     );
     assert_eq!(
-        fs::read(store.root().join("attachments/0001/source.txt")).unwrap(),
+        fs::read(store.root().join(at(&store, 1, "source.txt"))).unwrap(),
         source.as_bytes()
     );
     assert_eq!(store.get(1).unwrap().0, added);
@@ -307,17 +325,17 @@ fn attachments_with_the_same_name_are_both_kept() {
     assert_eq!(
         added.task.attachments,
         [
-            "attachments/0001/a.png",
-            "attachments/0001/a-2.png",
-            "attachments/0001/source-2.txt"
+            at(&store, 1, "a.png"),
+            at(&store, 1, "a-2.png"),
+            at(&store, 1, "source-2.txt")
         ]
     );
     assert_eq!(
-        fs::read(store.root().join("attachments/0001/a-2.png")).unwrap(),
+        fs::read(store.root().join(at(&store, 1, "a-2.png"))).unwrap(),
         b"two"
     );
     assert_eq!(
-        fs::read(store.root().join("attachments/0001/source.txt")).unwrap(),
+        fs::read(store.root().join(at(&store, 1, "source.txt"))).unwrap(),
         "원문".as_bytes()
     );
 }
@@ -364,8 +382,8 @@ fn edit_adds_and_removes_sources() {
     };
     let with = store.edit(1, edit, later()).unwrap();
     assert_eq!(with.task.links.len(), 2);
-    assert_eq!(with.task.attachments, ["attachments/0001/capture.png"]);
-    assert!(attach::exists(store.root(), "attachments/0001/source.txt"));
+    assert_eq!(with.task.attachments, [at(&store, 1, "capture.png")]);
+    assert!(attach::exists(store.root(), &at(&store, 1, "source.txt")));
 
     let edit = TaskEdit {
         remove_links: vec!["https://example.com/a".into()],
@@ -377,8 +395,8 @@ fn edit_adds_and_removes_sources() {
     assert_eq!(without.task.links, ["http://example.com/b"]);
     assert!(without.task.attachments.is_empty());
     assert_eq!(without.task.source_text, None);
-    assert!(!store.root().join("attachments/0001/capture.png").exists());
-    assert!(!store.root().join("attachments/0001/source.txt").exists());
+    assert!(!store.root().join(at(&store, 1, "capture.png")).exists());
+    assert!(!store.root().join(at(&store, 1, "source.txt")).exists());
 }
 
 #[test]
@@ -421,11 +439,8 @@ fn attachment_lookup_ignores_unicode_normalization() {
             now(),
         )
         .unwrap();
-    assert_eq!(added.task.attachments, ["attachments/0001/한.png"]);
-    assert!(attach::exists(store.root(), "attachments/0001/한.png"));
-    assert!(attach::exists(
-        store.root(),
-        &format!("attachments/0001/{nfd_name}")
-    ));
-    assert!(!attach::exists(store.root(), "attachments/0001/없음.png"));
+    assert_eq!(added.task.attachments, [at(&store, 1, "한.png")]);
+    assert!(attach::exists(store.root(), &at(&store, 1, "한.png")));
+    assert!(attach::exists(store.root(), &at(&store, 1, nfd_name)));
+    assert!(!attach::exists(store.root(), &at(&store, 1, "없음.png")));
 }

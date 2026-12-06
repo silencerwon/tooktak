@@ -152,6 +152,8 @@ pub fn parse_timestamp(raw: &str) -> Option<Timestamp> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Task {
     pub id: u32,
+    /// Identifier that never changes and is unique across devices. See `uid`.
+    pub uid: String,
     pub title: String,
     /// Markdown body, preserved byte for byte.
     pub detail: String,
@@ -166,6 +168,10 @@ pub struct Task {
     pub created: Timestamp,
     pub updated: Timestamp,
     pub completed: Option<Timestamp>,
+    /// Numbers this task had before it was renumbered, ascending, without repeats.
+    pub prev_ids: Vec<u32>,
+    /// When the task was moved to the trash. Present only while it is there.
+    pub trashed: Option<Timestamp>,
     pub format_version: u32,
     /// Front matter keys Tooktak does not know, in original order.
     pub extra: Mapping,

@@ -10,6 +10,7 @@ fn now() -> Timestamp {
 fn stored(id: u32, status: Status, order: Option<u32>, due: Option<&str>) -> StoredTask {
     let task = Task {
         id,
+        uid: format!("00000000-0000-4000-8000-{id:012}"),
         title: format!("t{id}"),
         detail: String::new(),
         status,
@@ -21,6 +22,8 @@ fn stored(id: u32, status: Status, order: Option<u32>, due: Option<&str>) -> Sto
         created: now(),
         updated: now(),
         completed: None,
+        prev_ids: Vec::new(),
+        trashed: None,
         format_version: FORMAT_VERSION,
         extra: Default::default(),
     };

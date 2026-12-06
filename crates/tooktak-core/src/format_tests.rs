@@ -61,7 +61,7 @@ fn writes_known_keys_in_fixed_order_then_unknown_keys() {
     assert_eq!(
         keys,
         [
-            "tooktak", "id", "title", "status", "created", "updated", "zeta", "alpha"
+            "tooktak", "id", "uid", "title", "status", "created", "updated", "zeta", "alpha"
         ]
     );
 }
@@ -166,5 +166,64 @@ fn rejects_paths_outside_the_store() {
     for path in ["../secret.png", "/etc/passwd", "attachments/../../x"] {
         let text = format!("---\ntitle: 경로\nattachments:\n  - {path}\n---\n");
         assert!(parse(&text).is_err(), "{path} should be rejected");
+    }
+}
+
+// ---- Keys added by feature 004 ----
+
+const SYNCED: &str = "---\ntooktak: 1\nid: 15\nuid: 3f2b8c1e-7a44-4d0b-9e21-5c6f0a1b2d3e\ntitle: 우유 사기\nstatus: todo\norder: 1\ncreated: 2026-12-05T10:00:00+09:00\nupdated: 2026-12-05T10:30:00+09:00\nprev_ids:\n- 12\ntrashed: 2026-12-06T09:00:00+09:00\nmemo: 유지\n---\n본문\n";
+
+#[test]
+fn reads_and_writes_the_identifier_old_numbers_and_trash_time() {
+    let task = parse(SYNCED).unwrap().into_task().unwrap();
+    assert_eq!(task.uid, "3f2b8c1e-7a44-4d0b-9e21-5c6f0a1b2d3e");
+    assert_eq!(task.prev_ids, [12]);
+    assert_eq!(
+        task.trashed,
+        Some(parse_timestamp("2026-12-06T09:00:00+09:00").unwrap())
+    );
+    // `uid` follows `id`; the other two follow the known keys and precede unknown ones.
+    assert_eq!(serialize(&task), SYNCED);
+}
+
+#[test]
+fn old_numbers_are_sorted_and_deduplicated() {
+    let text = SYNCED.replace("prev_ids:\n- 12\n", "prev_ids:\n- 12\n- 3\n- 12\n");
+    assert_eq!(parse(&text).unwrap().prev_ids, [3, 12]);
+}
+
+#[test]
+fn a_file_without_the_new_keys_round_trips_except_for_the_identifier() {
+    let task = example_task();
+    assert_eq!(task.prev_ids, Vec::<u32>::new());
+    assert_eq!(task.trashed, None);
+    assert_eq!(
+        task.uid,
+        crate::uid::derived(Some((2, "2026-12-05T10:00:00+09:00".into())), "", "")
+    );
+    let written = serialize(&task);
+    // Without the added line the file is what it was.
+    assert_eq!(
+        written.replace(&format!("uid: {}\n", task.uid), ""),
+        EXAMPLE.replace("  - ", "- ")
+    );
+    assert!(written.starts_with(&format!(
+        "---\ntooktak: 1\nid: 2\nuid: {}\ntitle: ",
+        task.uid
+    )));
+}
+
+#[test]
+fn malformed_new_keys_make_the_file_unreadable() {
+    for (from, to) in [
+        (
+            "uid: 3f2b8c1e-7a44-4d0b-9e21-5c6f0a1b2d3e",
+            "uid: not-a-uuid",
+        ),
+        ("prev_ids:\n- 12\n", "prev_ids: 12\n"),
+        ("prev_ids:\n- 12\n", "prev_ids:\n- 0\n"),
+        ("trashed: 2026-12-06T09:00:00+09:00", "trashed: yesterday"),
+    ] {
+        assert!(parse(&SYNCED.replace(from, to)).is_err(), "{to}");
     }
 }

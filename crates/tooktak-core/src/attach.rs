@@ -5,21 +5,58 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::model::Task;
 use crate::store::write_if_changed;
-use crate::{Error, slug};
+use crate::{Error, slug, uid};
 
 pub(crate) const DIR: &str = "attachments";
-pub(crate) const TRASH_DIR: &str = "trash/attachments";
 const SOURCE_NAME: &str = "source.txt";
 
-/// The attachment folder of a task, relative to the store root.
-pub fn dir(id: u32) -> String {
-    format!("{DIR}/{id:04}")
+/// The attachment folder of a task, relative to the store root: the folder its files are
+/// already in, or `attachments/<number>-<first 8 of uid>` for a task without files. The
+/// identifier keeps two devices that registered the same number apart.
+pub fn dir_of(task: &Task) -> String {
+    task.attachments
+        .iter()
+        .chain(&task.source_text)
+        .find_map(|path| {
+            let mut parts = path.split('/');
+            match (parts.next(), parts.next(), parts.next()) {
+                (Some(DIR), Some(folder), Some(_)) => Some(format!("{DIR}/{folder}")),
+                _ => None,
+            }
+        })
+        .unwrap_or_else(|| format!("{DIR}/{:04}-{}", task.id, uid::short(&task.uid)))
 }
 
-/// The default path of a task's source text file, relative to the store root.
-pub fn source_path(id: u32) -> String {
-    format!("{}/{SOURCE_NAME}", dir(id))
+/// The path of the source text file in `relative_dir`.
+pub fn source_path(relative_dir: &str) -> String {
+    format!("{relative_dir}/{SOURCE_NAME}")
+}
+
+/// Where a file under `attachments/` lives while its task is in the trash.
+pub fn trash_path(relative: &str) -> Option<String> {
+    relative
+        .starts_with("attachments/")
+        .then(|| format!("trash/{relative}"))
+}
+
+/// Moves one file inside the store. Does nothing when the source is missing. The emptied
+/// source folder is removed.
+pub fn move_file(root: &Path, from: &str, to: &str) -> Result<bool, Error> {
+    let source = root.join(from);
+    if !source.is_file() {
+        return Ok(false);
+    }
+    let target = root.join(to);
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::rename(&source, &target)?;
+    if let Some(parent) = source.parent() {
+        let _ = fs::remove_dir(parent);
+    }
+    Ok(true)
 }
 
 /// The NFC file name of a relative path.
@@ -62,15 +99,14 @@ fn numbered(name: &str, number: u32) -> String {
 /// A name that is already taken gets `-2`, `-3`, ... before the extension.
 pub fn copy_in(
     root: &Path,
-    id: u32,
+    relative_dir: &str,
     sources: &[PathBuf],
     existing: &[String],
 ) -> Result<Vec<String>, Error> {
     if sources.is_empty() {
         return Ok(Vec::new());
     }
-    let relative_dir = dir(id);
-    let target_dir = root.join(&relative_dir);
+    let target_dir = root.join(relative_dir);
     fs::create_dir_all(&target_dir)?;
 
     let mut taken: HashSet<String> = existing.iter().map(|path| file_name(path)).collect();

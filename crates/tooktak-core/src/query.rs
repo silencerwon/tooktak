@@ -51,7 +51,9 @@ pub fn is_overdue(task: &Task, now: Timestamp) -> bool {
 
 /// Filters and sorts tasks for listing.
 ///
-/// Tasks with an order come first (smaller order, then smaller number). Tasks without an order
+/// Tasks with an order come first: smaller order, then earlier creation time. The creation
+/// time comes before the number because the number can change when two devices registered
+/// the same one. Tasks created in the same second keep the order of their numbers. Tasks without an order
 /// follow, newest number first.
 pub fn select<'a>(tasks: &'a [StoredTask], filter: &Filter, now: Timestamp) -> Vec<&'a StoredTask> {
     let offset = *now.offset();
@@ -86,7 +88,11 @@ pub fn select<'a>(tasks: &'a [StoredTask], filter: &Filter, now: Timestamp) -> V
         .collect();
 
     selected.sort_by(|a, b| match (a.task.order, b.task.order) {
-        (Some(x), Some(y)) => x.cmp(&y).then(a.task.id.cmp(&b.task.id)),
+        (Some(x), Some(y)) => x
+            .cmp(&y)
+            .then(a.task.created.cmp(&b.task.created))
+            .then(a.task.id.cmp(&b.task.id))
+            .then_with(|| a.task.uid.cmp(&b.task.uid)),
         (Some(_), None) => Ordering::Less,
         (None, Some(_)) => Ordering::Greater,
         (None, None) => b.task.id.cmp(&a.task.id),

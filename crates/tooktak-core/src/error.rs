@@ -27,6 +27,10 @@ pub enum Error {
     TaskNotFound(u32),
     #[error("번호 {0}인 할 일이 여러 개여서 처리할 수 없음")]
     DuplicateId(u32),
+    #[error("{old}번은 {id}번 \"{title}\"(으)로 바뀜")]
+    TaskRenumbered { old: u32, id: u32, title: String },
+    #[error("충돌 보관함에 '{0}' 항목이 없음")]
+    ConflictNotFound(String),
     #[error("저장 폴더를 쓸 수 없음: {path} ({reason})")]
     StoreUnavailable { path: PathBuf, reason: String },
     #[error("파일 오류: {0}")]
@@ -47,6 +51,8 @@ impl Error {
             Error::AttachmentNotFound(_) => "AttachmentNotFound",
             Error::TaskNotFound(_) => "TaskNotFound",
             Error::DuplicateId(_) => "DuplicateId",
+            Error::TaskRenumbered { .. } => "TaskRenumbered",
+            Error::ConflictNotFound(_) => "ConflictNotFound",
             Error::StoreUnavailable { .. } => "StoreUnavailable",
             Error::Io(_) => "Io",
         }

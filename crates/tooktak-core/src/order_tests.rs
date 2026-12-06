@@ -5,6 +5,7 @@ fn task(id: u32, status: Status, order: Option<u32>) -> Task {
     let at = parse_timestamp("2026-12-05T10:00:00+09:00").unwrap();
     Task {
         id,
+        uid: format!("00000000-0000-4000-8000-{id:012}"),
         title: format!("t{id}"),
         detail: String::new(),
         status,
@@ -16,6 +17,8 @@ fn task(id: u32, status: Status, order: Option<u32>) -> Task {
         created: at,
         updated: at,
         completed: None,
+        prev_ids: Vec::new(),
+        trashed: None,
         format_version: FORMAT_VERSION,
         extra: Default::default(),
     }
@@ -72,4 +75,12 @@ fn tasks_sharing_an_order_move_together() {
 #[test]
 fn keeping_the_same_order_changes_nothing() {
     assert!(shift_plan(&[(1, 1), (2, 2)], 2, 2).is_empty());
+}
+
+#[test]
+fn every_task_at_a_shared_order_moves_back() {
+    // Two devices left tasks 1 and 2 at order 1. Putting task 9 there moves both, and the
+    // task that was at 2 moves on in turn.
+    let occupied = [(1, 1), (2, 1), (3, 2), (4, 5)];
+    assert_eq!(shift_plan(&occupied, 9, 1), [(3, 3), (2, 2), (1, 2)]);
 }

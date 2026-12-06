@@ -4,7 +4,10 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 use tooktak_core::model::format_timestamp;
-use tooktak_core::{Due, Problem, ProblemKind, StoredTask, Timestamp, attach, query};
+use tooktak_core::{
+    Conflict, Due, Problem, ProblemKind, Reconciled, Store, StoredTask, Timestamp, attach,
+    conflicts, query,
+};
 
 /// What a successful command produced.
 pub enum Outcome {
@@ -16,12 +19,80 @@ pub enum Outcome {
     Trashed(Vec<StoredTask>),
     Restored(StoredTask),
     Purged(StoredTask),
+    Conflicts(Vec<Conflict>),
+    ConflictShown(Box<Conflict>),
+    /// The restored task and the name of the copy archived in exchange.
+    ConflictRestored(StoredTask, Option<String>),
+    /// The names of the deleted copies.
+    ConflictsRemoved(Vec<String>),
+}
+
+/// What a command reports besides its own result.
+#[derive(Default)]
+pub struct Extras {
+    /// What reconciliation did while the command ran, as JSON and as lines for people.
+    reconciled: Vec<(Value, String)>,
+    /// Other tasks that had the number the command was given.
+    also: Vec<(u32, String)>,
+}
+
+impl Extras {
+    pub fn collect(store: &Store, also: Vec<(u32, String)>) -> Extras {
+        let events = store.take_reconciled();
+        // Archived copies are reported by the names `tooktak conflicts` shows.
+        let archive = if events
+            .iter()
+            .any(|e| matches!(e, Reconciled::Merged { .. }))
+        {
+            store.conflicts().unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let reconciled = events
+            .into_iter()
+            .map(|event| match event {
+                Reconciled::Renumbered { uid, title, prev_id, id } => (
+                    json!({ "kind": "renumbered", "uid": uid, "title": title, "prev_id": prev_id, "id": id }),
+                    format!("번호가 겹쳐서 \"{title}\"의 번호를 {prev_id}에서 {id}(으)로 바꿈"),
+                ),
+                Reconciled::Merged { uid, id, title, files } => {
+                    let names: Vec<&str> = archive
+                        .iter()
+                        .filter(|c| files.contains(&c.file))
+                        .map(|c| c.name.as_str())
+                        .collect();
+                    (
+                        json!({ "kind": "merged", "uid": uid, "id": id, "title": title, "conflicts": names }),
+                        format!(
+                            "{id}번 \"{title}\"의 다른 사본 {}개를 충돌 보관함에 둠 (tooktak conflicts)",
+                            files.len()
+                        ),
+                    )
+                }
+                Reconciled::KeptAfterTrash { uid, id, title } => (
+                    json!({ "kind": "kept_after_trash", "uid": uid, "id": id, "title": title }),
+                    format!("{id}번 \"{title}\"은(는) 삭제한 뒤에 고친 내용이 있어서 목록에 남김"),
+                ),
+                Reconciled::TrashedAfterEdit { uid, id, title } => (
+                    json!({ "kind": "trashed_after_edit", "uid": uid, "id": id, "title": title }),
+                    format!(
+                        "{id}번 \"{title}\"은(는) 고친 뒤에 삭제해서 휴지통에 둠, 고친 내용은 충돌 보관함에 둠"
+                    ),
+                ),
+            })
+            .collect();
+        Extras { reconciled, also }
+    }
 }
 
 impl Outcome {
     /// True when the task files and attachments are under `trash/`.
     fn in_trash(&self) -> bool {
-        matches!(self, Outcome::Removed(_) | Outcome::Trashed(_))
+        match self {
+            Outcome::Removed(_) | Outcome::Trashed(_) => true,
+            Outcome::ConflictRestored(stored, _) => stored.task.trashed.is_some(),
+            _ => false,
+        }
     }
 }
 
@@ -88,6 +159,8 @@ fn task_json(stored: &StoredTask, files: Files, now: Timestamp, full: bool) -> V
         .collect();
     let mut value = json!({
         "id": task.id,
+        "uid": task.uid,
+        "prev_ids": task.prev_ids,
         "title": task.title,
         "status": task.status.as_str(),
         "order": task.order,
@@ -105,6 +178,26 @@ fn task_json(stored: &StoredTask, files: Files, now: Timestamp, full: bool) -> V
         value["source_text"] = json!(files.source_text(stored));
     }
     value
+}
+
+fn conflict_json(conflict: &Conflict) -> Value {
+    json!({
+        "name": conflict.name,
+        "uid": conflict.uid,
+        "id": conflict.current.as_ref().map(|current| current.task.id),
+        "title": conflict.current.as_ref().map_or(&conflict.task.title, |c| &c.task.title),
+        "updated": format_timestamp(conflict.task.updated),
+        "file": conflict.file,
+    })
+}
+
+/// The fields in which an archived copy differs from the task as it is now.
+fn differs(conflict: &Conflict) -> Vec<&'static str> {
+    conflict
+        .current
+        .as_ref()
+        .map(|current| conflicts::differing(&conflict.task, &current.task))
+        .unwrap_or_default()
 }
 
 fn problems_json(problems: &[Problem]) -> Value {
@@ -211,6 +304,7 @@ pub fn success(
     json_mode: bool,
     outcome: &Outcome,
     problems: &[Problem],
+    extras: &Extras,
     root: &Path,
     now: Timestamp,
 ) {
@@ -220,6 +314,18 @@ pub fn success(
     };
     if json_mode {
         let mut value = json!({ "ok": true, "problems": problems_json(problems) });
+        value["reconciled"] = extras
+            .reconciled
+            .iter()
+            .map(|(json, _)| json.clone())
+            .collect();
+        if !extras.also.is_empty() {
+            value["also"] = extras
+                .also
+                .iter()
+                .map(|(id, title)| json!({ "id": id, "title": title }))
+                .collect();
+        }
         match outcome {
             Outcome::Added(stored)
             | Outcome::Shown(stored)
@@ -238,6 +344,27 @@ pub fn success(
                     .map(|stored| task_json(stored, files, now, false))
                     .collect();
             }
+            Outcome::Conflicts(all) => {
+                value["conflicts"] = all.iter().map(conflict_json).collect();
+            }
+            Outcome::ConflictShown(conflict) => {
+                let copy = StoredTask {
+                    task: conflict.task.clone(),
+                    file: conflict.file.clone(),
+                };
+                value["conflict"] = task_json(&copy, files, now, true);
+                value["conflict"]["name"] = json!(conflict.name);
+                value["current"] = match &conflict.current {
+                    Some(current) => task_json(current, files, now, true),
+                    None => Value::Null,
+                };
+                value["differs"] = json!(differs(conflict));
+            }
+            Outcome::ConflictRestored(stored, exchanged) => {
+                value["task"] = task_json(stored, files, now, true);
+                value["archived"] = json!(exchanged);
+            }
+            Outcome::ConflictsRemoved(names) => value["removed"] = json!(names),
         }
         println!("{value}");
         return;
@@ -259,6 +386,53 @@ pub fn success(
         Outcome::Trashed(tasks) => println!("{}", list_text(tasks, now, "휴지통이 비어 있음")),
         Outcome::Restored(stored) => named("복구함", stored),
         Outcome::Purged(stored) => named("영구 삭제함", stored),
+        Outcome::Conflicts(all) if all.is_empty() => println!("충돌 보관함이 비어 있음"),
+        Outcome::Conflicts(all) => {
+            println!("항목  사본의 수정 시각  할 일");
+            for conflict in all {
+                let owner = match &conflict.current {
+                    Some(current) => format!("#{} {}", current.task.id, current.task.title),
+                    None => format!("(할 일 없음) {}", conflict.task.title),
+                };
+                println!(
+                    "{:>6}  {}  {owner}",
+                    conflict.name,
+                    local(conflict.task.updated, now)
+                );
+            }
+        }
+        Outcome::ConflictShown(conflict) => {
+            let copy = StoredTask {
+                task: conflict.task.clone(),
+                file: conflict.file.clone(),
+            };
+            println!("충돌 보관함 {}", conflict.name);
+            println!("{}", show_text(&copy, files, now));
+            println!();
+            match differs(conflict).as_slice() {
+                [] => println!("지금의 할 일과 다른 항목: 없음"),
+                names => println!("지금의 할 일과 다른 항목: {}", names.join(", ")),
+            }
+        }
+        Outcome::ConflictRestored(stored, exchanged) => {
+            named("사본으로 되살림", stored);
+            if let Some(name) = exchanged {
+                println!("이전 내용은 충돌 보관함의 {name}에 둠");
+            }
+        }
+        Outcome::ConflictsRemoved(names) => {
+            println!(
+                "충돌 보관함에서 {}개를 지움: {}",
+                names.len(),
+                names.join(", ")
+            );
+        }
+    }
+    for (_, line) in &extras.reconciled {
+        eprintln!("정리: {line}");
+    }
+    for (id, title) in &extras.also {
+        eprintln!("참고: #{id} {title}도 예전에 이 번호였음");
     }
     for problem in problems {
         eprintln!("{}", problem_text(problem));

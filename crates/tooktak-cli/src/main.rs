@@ -10,13 +10,15 @@ use std::process::ExitCode;
 use clap::Parser;
 use tooktak_core::{Filter, NewTask, Problem, Store, TaskEdit, Timestamp, query, validate};
 
-use args::{Cli, Command};
+use args::{Cli, Command, ConflictAction};
 use output::{Failure, Outcome};
 
 struct Done {
     outcome: Outcome,
     problems: Vec<Problem>,
-    root: PathBuf,
+    store: Store,
+    /// Other tasks that had the number this command was given.
+    also: Vec<(u32, String)>,
 }
 
 fn store_path(store: Option<PathBuf>) -> Result<PathBuf, Failure> {
@@ -84,6 +86,23 @@ fn confirm_purge(id: u32, title: &str) -> Result<(), Failure> {
     }
 }
 
+impl Done {
+    fn new(outcome: Outcome, problems: Vec<Problem>, store: Store) -> Done {
+        Done {
+            outcome,
+            problems,
+            store,
+            also: Vec::new(),
+        }
+    }
+
+    /// Notes the other tasks that had number `id` before they were renumbered.
+    fn with_also(mut self, id: u32) -> Result<Done, Failure> {
+        self.also = self.store.renumbered_from(id)?;
+        Ok(self)
+    }
+}
+
 fn run(cli: Cli, now: Timestamp) -> Result<Done, Failure> {
     let root = store_path(cli.store)?;
     match cli.command {
@@ -116,11 +135,7 @@ fn run(cli: Cli, now: Timestamp) -> Result<Done, Failure> {
             let store = Store::open_or_create(&root)?;
             let stored = store.add(new, now)?;
             let problems = store.load()?.problems;
-            Ok(Done {
-                outcome: Outcome::Added(stored),
-                problems,
-                root,
-            })
+            Ok(Done::new(Outcome::Added(stored), problems, store))
         }
         Command::List {
             status,
@@ -137,24 +152,18 @@ fn run(cli: Cli, now: Timestamp) -> Result<Done, Failure> {
                 all,
                 search,
             };
-            let report = Store::open(&root)?.load()?;
+            let store = Store::open(&root)?;
+            let report = store.load()?;
             let tasks = query::select(&report.tasks, &filter, now)
                 .into_iter()
                 .cloned()
                 .collect();
-            Ok(Done {
-                outcome: Outcome::Listed(tasks),
-                problems: report.problems,
-                root,
-            })
+            Ok(Done::new(Outcome::Listed(tasks), report.problems, store))
         }
         Command::Show { id } => {
-            let (stored, problems) = Store::open(&root)?.get(id)?;
-            Ok(Done {
-                outcome: Outcome::Shown(stored),
-                problems,
-                root,
-            })
+            let store = Store::open(&root)?;
+            let (stored, problems) = store.get(id)?;
+            Done::new(Outcome::Shown(stored), problems, store).with_also(id)
         }
         Command::Edit {
             id,
@@ -201,45 +210,30 @@ fn run(cli: Cli, now: Timestamp) -> Result<Done, Failure> {
             let store = Store::open(&root)?;
             let stored = store.edit(id, edit, now)?;
             let problems = store.load()?.problems;
-            Ok(Done {
-                outcome: Outcome::Edited(stored),
-                problems,
-                root,
-            })
+            Done::new(Outcome::Edited(stored), problems, store).with_also(id)
         }
         Command::Rm { id } => {
             let store = Store::open(&root)?;
-            let stored = store.remove(id)?;
+            let stored = store.remove(id, now)?;
             let problems = store.load()?.problems;
-            Ok(Done {
-                outcome: Outcome::Removed(stored),
-                problems,
-                root,
-            })
+            Done::new(Outcome::Removed(stored), problems, store).with_also(id)
         }
         Command::Trash { search } => {
-            let report = Store::open(&root)?.trashed()?;
+            let store = Store::open(&root)?;
+            let report = store.trashed()?;
             let matches = query::title_matcher(search.as_deref());
             let tasks = report
                 .tasks
                 .into_iter()
                 .filter(|stored| matches(&stored.task.title))
                 .collect();
-            Ok(Done {
-                outcome: Outcome::Trashed(tasks),
-                problems: report.problems,
-                root,
-            })
+            Ok(Done::new(Outcome::Trashed(tasks), report.problems, store))
         }
         Command::Restore { id } => {
             let store = Store::open(&root)?;
             let stored = store.restore(id)?;
             let problems = store.load()?.problems;
-            Ok(Done {
-                outcome: Outcome::Restored(stored),
-                problems,
-                root,
-            })
+            Ok(Done::new(Outcome::Restored(stored), problems, store))
         }
         Command::Purge { id, yes } => {
             let store = Store::open(&root)?;
@@ -252,11 +246,39 @@ fn run(cli: Cli, now: Timestamp) -> Result<Done, Failure> {
                 confirm_purge(id, &title)?;
             }
             let stored = store.purge(id)?;
-            Ok(Done {
-                outcome: Outcome::Purged(stored),
-                problems: Vec::new(),
-                root,
-            })
+            Ok(Done::new(Outcome::Purged(stored), Vec::new(), store))
+        }
+        Command::Conflicts { action } => {
+            let store = Store::open(&root)?;
+            let outcome = match action {
+                None => Outcome::Conflicts(store.conflicts()?),
+                Some(ConflictAction::Show { name }) => {
+                    Outcome::ConflictShown(Box::new(store.conflict(&name)?))
+                }
+                Some(ConflictAction::Restore { name }) => {
+                    let (stored, exchanged) = store.restore_conflict(&name, now)?;
+                    Outcome::ConflictRestored(stored, exchanged)
+                }
+                Some(ConflictAction::Remove { name, all, yes }) => {
+                    if !yes {
+                        return Err(Failure::input(
+                            "ConfirmationRequired",
+                            "충돌 보관함의 사본을 지우면 되돌릴 수 없음: 지우려면 --yes 옵션을 사용",
+                        ));
+                    }
+                    match name {
+                        Some(name) if !all => {
+                            Outcome::ConflictsRemoved(vec![store.remove_conflict(&name)?.name])
+                        }
+                        _ => {
+                            let names = store.conflicts()?.into_iter().map(|c| c.name).collect();
+                            store.remove_all_conflicts()?;
+                            Outcome::ConflictsRemoved(names)
+                        }
+                    }
+                }
+            };
+            Ok(Done::new(outcome, Vec::new(), store))
         }
     }
 }
@@ -267,7 +289,15 @@ fn main() -> ExitCode {
     let now = chrono::Local::now().fixed_offset();
     match run(cli, now) {
         Ok(done) => {
-            output::success(json_mode, &done.outcome, &done.problems, &done.root, now);
+            let extras = output::Extras::collect(&done.store, done.also);
+            output::success(
+                json_mode,
+                &done.outcome,
+                &done.problems,
+                &extras,
+                done.store.root(),
+                now,
+            );
             ExitCode::SUCCESS
         }
         Err(failure) => {

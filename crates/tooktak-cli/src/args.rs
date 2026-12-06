@@ -142,4 +142,35 @@ pub enum Command {
         #[arg(long)]
         yes: bool,
     },
+    /// 충돌 보관함: 쓰지 않은 사본을 조회, 되살리기, 지우기
+    Conflicts {
+        #[command(subcommand)]
+        action: Option<ConflictAction>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ConflictAction {
+    /// 사본의 내용과 지금의 할 일과 다른 항목을 조회
+    Show {
+        /// 항목 이름 (예: 12.1)
+        name: String,
+    },
+    /// 사본의 내용으로 할 일을 되살림 (지금의 내용은 충돌 보관함으로 옮김)
+    Restore {
+        /// 항목 이름 (예: 12.1)
+        name: String,
+    },
+    /// 사본을 지움
+    Remove {
+        /// 항목 이름 (예: 12.1)
+        #[arg(required_unless_present = "all", conflicts_with = "all")]
+        name: Option<String>,
+        /// 모든 사본을 지움
+        #[arg(long)]
+        all: bool,
+        /// 확인 질문 없이 실행
+        #[arg(long)]
+        yes: bool,
+    },
 }

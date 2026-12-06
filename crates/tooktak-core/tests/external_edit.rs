@@ -107,9 +107,8 @@ fn title_only_file_gets_missing_values_written_once() {
 
     let written = fs::read_to_string(&path).unwrap();
     assert!(
-        written.starts_with(
-            "---\ntooktak: 1\nid: 3\ntitle: 제목만\nstatus: todo\norder: 3\ncreated: "
-        )
+        written.starts_with("---\ntooktak: 1\nid: 3\nuid: ")
+            && written.contains("\ntitle: 제목만\nstatus: todo\norder: 3\ncreated: ")
     );
     assert!(
         written.ends_with("memo: 유지\n---\n본문 그대로\n"),
@@ -153,7 +152,10 @@ fn a_rejected_command_does_not_write_missing_values() {
         store.edit(99, edit, now()),
         Err(Error::TaskNotFound(99))
     ));
-    assert!(matches!(store.remove(99), Err(Error::TaskNotFound(99))));
+    assert!(matches!(
+        store.remove(99, now()),
+        Err(Error::TaskNotFound(99))
+    ));
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
         "---\ntitle: 제목만\n---\n"
@@ -202,45 +204,25 @@ fn unreadable_files_are_reported_and_never_changed() {
 }
 
 #[test]
-fn duplicate_numbers_are_listed_reported_and_protected() {
+fn an_exact_copy_of_a_task_file_is_dropped() {
     let (_dir, store) = store();
     let original = store.root().join(store.get(1).unwrap().0.file);
     let copy = put(&store, "copy.md", &fs::read_to_string(&original).unwrap());
     let report = store.load().unwrap();
-    assert_eq!(report.tasks.iter().filter(|s| s.task.id == 1).count(), 2);
-    let duplicates: Vec<_> = report
-        .problems
-        .iter()
-        .filter(|p| p.kind == ProblemKind::DuplicateId)
-        .collect();
-    assert_eq!(duplicates.len(), 2);
+    assert_eq!(report.tasks.iter().filter(|s| s.task.id == 1).count(), 1);
+    assert!(report.problems.is_empty());
+    assert!(original.is_file() && !copy.exists());
+    assert!(store.take_reconciled().is_empty());
 
     let edit = TaskEdit {
         title: Some("x".into()),
         ..Default::default()
     };
-    assert!(matches!(
-        store.edit(1, edit, now()),
-        Err(Error::DuplicateId(1))
-    ));
-    assert!(matches!(store.remove(1), Err(Error::DuplicateId(1))));
-    assert!(original.is_file() && copy.is_file());
-    assert!(
-        store
-            .edit(
-                2,
-                TaskEdit {
-                    title: Some("ok".into()),
-                    ..Default::default()
-                },
-                now()
-            )
-            .is_ok()
-    );
+    assert!(store.edit(1, edit, now()).is_ok());
 }
 
 #[test]
-fn tasks_sharing_an_order_are_sorted_by_number() {
+fn tasks_sharing_an_order_are_sorted_by_creation_time() {
     let (_dir, store) = store();
     put(
         &store,
@@ -252,7 +234,8 @@ fn tasks_sharing_an_order_are_sorted_by_number() {
         .iter()
         .map(|s| s.task.id)
         .collect();
-    assert_eq!(listed, [1, 9, 2]);
+    // The hand-made file says it was created before the others.
+    assert_eq!(listed, [9, 1, 2]);
 }
 
 #[test]
@@ -278,7 +261,8 @@ fn newer_format_files_are_read_reported_and_preserved() {
         )
         .unwrap();
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.starts_with("---\ntooktak: 2\nid: 20\ntitle: 고친 제목\n"));
+    assert!(text.starts_with("---\ntooktak: 2\nid: 20\nuid: "));
+    assert!(text.contains("\ntitle: 고친 제목\n"));
     assert!(text.contains("\npriority: high\n"));
 }
 
@@ -315,7 +299,18 @@ fn finished_task_with_leftover_order_is_left_alone() {
         .map(|s| s.task.id)
         .collect();
     assert_eq!(listed, [1, 2]);
-    assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    // Only the identifier is added.
+    let uid = &report
+        .tasks
+        .iter()
+        .find(|s| s.task.id == 40)
+        .unwrap()
+        .task
+        .uid;
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        text.replace("id: 40\n", &format!("id: 40\nuid: {uid}\n"))
+    );
     // Its leftover order does not push new tasks back.
     assert_eq!(
         store

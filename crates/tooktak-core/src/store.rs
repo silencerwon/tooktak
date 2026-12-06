@@ -4,11 +4,14 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use chrono::Timelike;
 
 use crate::model::{CompletedEffect, Due, FORMAT_VERSION, OrderEffect, Status, Task, transition};
-use crate::{Error, Problem, ProblemKind, Timestamp, attach, format, order, slug, validate};
+use crate::{
+    Error, Problem, ProblemKind, Reconciled, Timestamp, attach, format, order, slug, uid, validate,
+};
 
 /// A task together with its file path relative to the store root.
 #[derive(Debug, Clone, PartialEq)]
@@ -93,6 +96,8 @@ impl TaskEdit {
 #[derive(Debug, Clone)]
 pub struct Store {
     pub(crate) root: PathBuf,
+    /// What reconciliation did since the last `take_reconciled`.
+    log: Arc<Mutex<Vec<Reconciled>>>,
 }
 
 pub(crate) const TASKS_DIR: &str = "tasks";
@@ -118,8 +123,30 @@ impl Scan {
         match (found.next(), found.next()) {
             (Some(stored), None) => Ok(stored),
             (Some(_), Some(_)) => Err(Error::DuplicateId(id)),
-            (None, _) => Err(Error::TaskNotFound(id)),
+            (None, _) => Err(self.not_found(id)),
         }
+    }
+
+    /// The error for a number no task has. When exactly one task had this number before it
+    /// was renumbered, the error names its new number instead of acting on it.
+    pub fn not_found(&self, id: u32) -> Error {
+        let mut moved = self.renumbered_from(id);
+        match (moved.next(), moved.next()) {
+            (Some(task), None) => Error::TaskRenumbered {
+                old: id,
+                id: task.id,
+                title: task.title.clone(),
+            },
+            _ => Error::TaskNotFound(id),
+        }
+    }
+
+    /// Tasks that had this number before.
+    pub fn renumbered_from(&self, id: u32) -> impl Iterator<Item = &Task> {
+        self.tasks
+            .iter()
+            .map(|stored| &stored.task)
+            .filter(move |task| task.prev_ids.contains(&id))
     }
 
     fn others(&self, id: u32) -> impl Iterator<Item = &Task> {
@@ -151,7 +178,7 @@ impl Store {
                 reason: "폴더가 없음".to_string(),
             });
         }
-        Ok(Store { root })
+        Ok(Store::at(root))
     }
 
     /// Opens a store folder, creating it when missing.
@@ -161,7 +188,26 @@ impl Store {
             path: root.clone(),
             reason: error.to_string(),
         })?;
-        Ok(Store { root })
+        Ok(Store::at(root))
+    }
+
+    fn at(root: PathBuf) -> Store {
+        Store {
+            root,
+            log: Arc::default(),
+        }
+    }
+
+    /// Returns what reconciliation did since the last call and forgets it.
+    pub fn take_reconciled(&self) -> Vec<Reconciled> {
+        std::mem::take(&mut self.log.lock().expect("the log is never poisoned"))
+    }
+
+    pub(crate) fn log(&self, events: Vec<Reconciled>) {
+        self.log
+            .lock()
+            .expect("the log is never poisoned")
+            .extend(events);
     }
 
     pub fn root(&self) -> &Path {
@@ -216,6 +262,7 @@ impl Store {
 
     /// Reads `tasks/` and fills missing values in memory. Writes nothing.
     pub(crate) fn scan(&self) -> Result<Scan, Error> {
+        self.reconcile()?;
         let (parsed, mut problems) = self.read_parsed(TASKS_DIR)?;
         let (trashed, _) = self.read_parsed(TRASH_TASKS_DIR)?;
 
@@ -237,7 +284,11 @@ impl Store {
         let mut tasks = Vec::new();
         let mut dirty = Vec::new();
         for (file, parsed) in parsed {
-            let mut filled = parsed.version.is_none();
+            // A file without an identifier gets the derived one, and a `trashed` left on a
+            // file that is not in the trash is dropped.
+            let mut filled =
+                parsed.version.is_none() || parsed.uid.is_none() || parsed.trashed.is_some();
+            let uid = parsed.effective_uid();
             let id = parsed.id.unwrap_or_else(|| {
                 filled = true;
                 next_id += 1;
@@ -282,6 +333,7 @@ impl Store {
             let stored = StoredTask {
                 task: Task {
                     id,
+                    uid,
                     title: parsed.title,
                     detail: parsed.detail,
                     status: parsed.status,
@@ -293,6 +345,8 @@ impl Store {
                     created,
                     updated,
                     completed: parsed.completed,
+                    prev_ids: parsed.prev_ids,
+                    trashed: None,
                     format_version: version,
                     extra: parsed.extra,
                 },
@@ -383,6 +437,8 @@ impl Store {
             suffix += 1;
         }
 
+        let uid = uid::random();
+        let attach_dir = format!("{}/{id:04}-{}", attach::DIR, uid::short(&uid));
         let mut links: Vec<String> = Vec::new();
         for link in &new.links {
             let link = validate::link(link)?;
@@ -391,10 +447,10 @@ impl Store {
             }
         }
         // Attachments are written before the task file so that the file never points nowhere.
-        let attachments = attach::copy_in(&self.root, id, &new.attach, &[])?;
+        let attachments = attach::copy_in(&self.root, &attach_dir, &new.attach, &[])?;
         let source_text = match &new.source_text {
             Some(text) => {
-                let path = attach::source_path(id);
+                let path = attach::source_path(&attach_dir);
                 attach::write_source(&self.root, &path, text)?;
                 Some(path)
             }
@@ -406,6 +462,7 @@ impl Store {
 
         let task = Task {
             id,
+            uid,
             title,
             detail: new.detail,
             status,
@@ -417,6 +474,8 @@ impl Store {
             created: now,
             updated: now,
             completed: (status == Status::Done).then_some(now),
+            prev_ids: Vec::new(),
+            trashed: None,
             format_version: FORMAT_VERSION,
             extra: Default::default(),
         };
@@ -436,7 +495,7 @@ impl Store {
             .iter()
             .find(|stored| stored.task.id == id)
             .cloned()
-            .ok_or(Error::TaskNotFound(id))?;
+            .ok_or_else(|| scan.not_found(id))?;
         self.persist(&scan)?;
         Ok((found, scan.problems))
     }
@@ -511,7 +570,8 @@ impl Store {
 
         // New files are written before the task file and old files are deleted after it, so
         // that an interrupted run leaves a stray file at worst, never a dangling reference.
-        let added = attach::copy_in(&self.root, id, &edit.attach, &task.attachments)?;
+        let attach_dir = attach::dir_of(&task);
+        let added = attach::copy_in(&self.root, &attach_dir, &edit.attach, &task.attachments)?;
         task.attachments.extend(added);
         let mut source_changed = false;
         let mut removed_source = None;
@@ -520,7 +580,7 @@ impl Store {
                 let path = task
                     .source_text
                     .clone()
-                    .unwrap_or_else(|| attach::source_path(id));
+                    .unwrap_or_else(|| attach::source_path(&attach_dir));
                 source_changed = attach::write_source(&self.root, &path, &text)?;
                 task.source_text = Some(path);
             }
@@ -546,6 +606,15 @@ impl Store {
             attach::remove(&self.root, path)?;
         }
         Ok(stored)
+    }
+
+    /// Other tasks that had this number before they were renumbered, as `(number, title)`.
+    pub fn renumbered_from(&self, id: u32) -> Result<Vec<(u32, String)>, Error> {
+        let scan = self.scan()?;
+        Ok(scan
+            .renumbered_from(id)
+            .map(|task| (task.id, task.title.clone()))
+            .collect())
     }
 
     pub(crate) fn write(&self, stored: &StoredTask) -> Result<bool, Error> {

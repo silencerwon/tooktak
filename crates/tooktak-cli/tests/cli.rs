@@ -67,6 +67,24 @@ fn ids(value: &Value) -> Vec<u64> {
         .collect()
 }
 
+/// The path of a task's attachment file. The folder name ends with part of the task's
+/// identifier, so tests look the folder up by its number.
+fn att(env: &Env, id: u32, rest: &str) -> String {
+    let prefix = format!("{id:04}");
+    let folder = ["attachments", "trash/attachments"]
+        .iter()
+        .filter_map(|dir| std::fs::read_dir(env.store.join(dir)).ok())
+        .flat_map(|entries| entries.flatten())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .find(|name| name.starts_with(&prefix))
+        .unwrap_or_else(|| format!("{prefix}-missing"));
+    if rest.is_empty() {
+        format!("attachments/{folder}")
+    } else {
+        format!("attachments/{folder}/{rest}")
+    }
+}
+
 fn text_of(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap()
 }
@@ -121,9 +139,8 @@ fn us1_s2_add_with_fields_writes_one_file_with_all_values() {
     let files = env.task_files();
     assert_eq!(files.len(), 1);
     let text = text_of(&files[0]);
-    assert!(text.starts_with(
-        "---\ntooktak: 1\nid: 1\ntitle: 치과 예약\nstatus: todo\norder: 1\ndue: 2026-12-10\n"
-    ));
+    assert!(text.starts_with("---\ntooktak: 1\nid: 1\nuid: "));
+    assert!(text.contains("\ntitle: 치과 예약\nstatus: todo\norder: 1\ndue: 2026-12-10\n"));
     assert!(text.ends_with("---\n오전 시간으로 요청\n"));
 }
 
@@ -403,11 +420,11 @@ fn us3_s1_s2_s3_sources_are_kept_with_the_task() {
     );
     assert_eq!(
         task["attachments"],
-        serde_json::json!([{ "path": "attachments/0001/capture.png", "exists": true }])
+        serde_json::json!([{ "path": att(&env, 1, "capture.png"), "exists": true }])
     );
     assert_eq!(task["source_text"], source);
     assert_eq!(
-        std::fs::read(env.store.join("attachments/0001/capture.png")).unwrap(),
+        std::fs::read(env.store.join(att(&env, 1, "capture.png"))).unwrap(),
         b"img"
     );
     let human = String::from_utf8(env.run(&["show", "1"]).stdout).unwrap();
@@ -421,7 +438,7 @@ fn us3_s3_source_text_from_a_file_is_kept_byte_for_byte() {
     let file = outside_file(&env, "message.txt", content.as_bytes());
     env.ok(&["add", "문자", "--source-file", &file]);
     assert_eq!(
-        std::fs::read(env.store.join("attachments/0001/source.txt")).unwrap(),
+        std::fs::read(env.store.join(att(&env, 1, "source.txt"))).unwrap(),
         content.as_bytes()
     );
     assert_eq!(env.ok(&["show", "1"])["task"]["source_text"], content);
@@ -443,10 +460,7 @@ fn us3_s4_sources_can_be_added_and_removed_later() {
         "원문",
     ])["task"]
         .clone();
-    assert_eq!(
-        with["attachments"][0]["path"],
-        "attachments/0001/capture.png"
-    );
+    assert_eq!(with["attachments"][0]["path"], att(&env, 1, "capture.png"));
     let without = env.ok(&[
         "edit",
         "1",
@@ -460,7 +474,7 @@ fn us3_s4_sources_can_be_added_and_removed_later() {
     assert_eq!(without["links"], serde_json::json!([]));
     assert_eq!(without["attachments"], serde_json::json!([]));
     assert_eq!(without["source_text"], Value::Null);
-    assert!(!env.store.join("attachments/0001/capture.png").exists());
+    assert!(!env.store.join(att(&env, 1, "capture.png")).exists());
 }
 
 #[test]
@@ -482,7 +496,7 @@ fn deleted_attachment_is_marked_missing() {
     let env = Env::new();
     let capture = outside_file(&env, "capture.png", b"img");
     env.ok(&["add", "A", "--attach", &capture]);
-    std::fs::remove_file(env.store.join("attachments/0001/capture.png")).unwrap();
+    std::fs::remove_file(env.store.join(att(&env, 1, "capture.png"))).unwrap();
     let shown = env.ok(&["show", "1"]);
     assert_eq!(shown["task"]["attachments"][0]["exists"], false);
     assert_eq!(shown["problems"][0]["kind"], "missing_attachment");
@@ -563,22 +577,17 @@ fn us4_s5_title_only_file_gets_a_number() {
 }
 
 #[test]
-fn duplicate_numbers_block_edit_and_rm() {
+fn an_exact_copy_of_a_task_file_is_dropped() {
     let env = Env::new();
     env.ok(&["add", "A"]);
     let file = env.task_files().remove(0);
     std::fs::copy(&file, env.store.join("tasks/copy.md")).unwrap();
     let listed = env.ok(&["list"]);
-    assert_eq!(ids(&listed), [1, 1]);
-    assert_eq!(listed["problems"][0]["kind"], "duplicate_id");
-    for args in [vec!["edit", "1", "--title", "x"], vec!["rm", "1"]] {
-        let (code, value) = env.json(&args);
-        assert_eq!(
-            (code, value["error"]["kind"].as_str()),
-            (1, Some("DuplicateId"))
-        );
-    }
-    assert_eq!(env.task_files().len(), 2);
+    assert_eq!(ids(&listed), [1]);
+    assert_eq!(listed["problems"], serde_json::json!([]));
+    assert_eq!(listed["reconciled"], serde_json::json!([]));
+    assert_eq!(env.task_files(), [file]);
+    env.ok(&["edit", "1", "--title", "x"]);
 }
 
 // ---- User Story 5 ----
@@ -663,7 +672,11 @@ fn us5_s3_purge_needs_confirmation_and_cannot_be_undone() {
     let purged = env.ok(&["purge", "1", "--yes"]);
     assert_eq!(purged["task"]["title"], "정산");
     assert_eq!(ids(&env.ok(&["trash"])), Vec::<u64>::new());
-    assert!(!env.store.join("trash/attachments/0001").exists());
+    assert!(
+        !env.store
+            .join(format!("trash/{}", att(&env, 1, "")))
+            .exists()
+    );
     let (code, value) = env.json(&["restore", "1"]);
     assert_eq!(
         (code, value["error"]["kind"].as_str()),
@@ -761,7 +774,15 @@ fn edge_finished_task_with_leftover_order_is_not_rewritten() {
     assert_eq!(ids(&env.ok(&["list"])), [1]);
     assert_eq!(ids(&env.ok(&["list", "--status", "done"])), [7]);
     assert_eq!(env.ok(&["show", "7"])["task"]["completed"], Value::Null);
-    assert_eq!(text_of(&file), text);
+    // Only the identifier is added.
+    let uid = env.ok(&["show", "7"])["task"]["uid"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(
+        text_of(&file),
+        text.replace("id: 7\n", &format!("id: 7\nuid: {uid}\n"))
+    );
 }
 
 #[cfg(unix)]
@@ -793,14 +814,14 @@ fn edge_two_attachments_with_the_same_name_are_both_kept() {
     std::fs::create_dir(env.store.parent().unwrap().join("other")).unwrap();
     let second = outside_file(&env, "other/a.png", b"two");
     let task = env.ok(&["add", "A", "--attach", &first, "--attach", &second])["task"].clone();
-    assert_eq!(task["attachments"][0]["path"], "attachments/0001/a.png");
-    assert_eq!(task["attachments"][1]["path"], "attachments/0001/a-2.png");
+    assert_eq!(task["attachments"][0]["path"], att(&env, 1, "a.png"));
+    assert_eq!(task["attachments"][1]["path"], att(&env, 1, "a-2.png"));
     assert_eq!(
-        std::fs::read(env.store.join("attachments/0001/a.png")).unwrap(),
+        std::fs::read(env.store.join(att(&env, 1, "a.png"))).unwrap(),
         b"one"
     );
     assert_eq!(
-        std::fs::read(env.store.join("attachments/0001/a-2.png")).unwrap(),
+        std::fs::read(env.store.join(att(&env, 1, "a-2.png"))).unwrap(),
         b"two"
     );
 }
@@ -825,4 +846,248 @@ fn edge_newer_format_file_is_read_and_unknown_items_are_kept() {
         text.starts_with("---\ntooktak: 2\n") && text.contains("\npriority: high\n"),
         "{text}"
     );
+}
+
+// ---- Feature 004: reconciliation and the conflict archive ----
+
+/// Two stores that started as copies of each other, like a Mac and a phone.
+struct Devices {
+    mac: Env,
+    phone: Env,
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap().flatten() {
+        let target = to.join(entry.file_name());
+        if entry.path().is_dir() {
+            copy_dir(&entry.path(), &target);
+        } else if !target.exists() {
+            std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+impl Devices {
+    fn new() -> Devices {
+        let mac = Env::new();
+        mac.ok(&["add", "기준 할 일"]);
+        let phone = Env::new();
+        copy_dir(&mac.store, &phone.store);
+        Devices { mac, phone }
+    }
+
+    /// Gives the Mac the task files the phone has and the Mac lacks.
+    fn deliver_tasks(&self) {
+        copy_dir(
+            &self.phone.store.join("tasks"),
+            &self.mac.store.join("tasks"),
+        );
+    }
+}
+
+fn wait_a_second() {
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+}
+
+#[test]
+fn f004_us1_tasks_registered_apart_get_distinct_numbers() {
+    let devices = Devices::new();
+    devices.mac.ok(&["add", "Mac에서 등록"]);
+    wait_a_second();
+    devices.phone.ok(&["add", "휴대폰에서 등록"]);
+    devices.deliver_tasks();
+
+    let listed = devices.mac.ok(&["list"]);
+    assert_eq!(ids(&listed), [1, 2, 3]);
+    assert_eq!(listed["tasks"][2]["title"], "휴대폰에서 등록");
+    assert_eq!(listed["tasks"][2]["prev_ids"], serde_json::json!([2]));
+    assert_eq!(listed["problems"], serde_json::json!([]));
+    let event = &listed["reconciled"][0];
+    assert_eq!(
+        (
+            event["kind"].as_str(),
+            event["prev_id"].as_u64(),
+            event["id"].as_u64()
+        ),
+        (Some("renumbered"), Some(2), Some(3))
+    );
+    assert_eq!(event["title"], "휴대폰에서 등록");
+    // Reported once.
+    assert_eq!(
+        devices.mac.ok(&["list"])["reconciled"],
+        serde_json::json!([])
+    );
+
+    // Number 2 still exists, so commands act on it and mention the other task.
+    let shown = devices.mac.ok(&["show", "2"]);
+    assert_eq!(shown["task"]["title"], "Mac에서 등록");
+    assert_eq!(
+        shown["also"],
+        serde_json::json!([{ "id": 3, "title": "휴대폰에서 등록" }])
+    );
+    assert!(devices.mac.ok(&["show", "3"]).get("also").is_none());
+}
+
+#[test]
+fn f004_us1_reconciliation_is_told_to_people_on_standard_error() {
+    let devices = Devices::new();
+    devices.mac.ok(&["add", "Mac에서 등록"]);
+    wait_a_second();
+    devices.phone.ok(&["add", "휴대폰에서 등록"]);
+    devices.deliver_tasks();
+    let output = devices.mac.run(&["list"]);
+    let errors = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        errors.contains("번호가 겹쳐서 \"휴대폰에서 등록\"의 번호를 2에서 3(으)로 바꿈"),
+        "{errors}"
+    );
+}
+
+#[test]
+fn f004_us1_an_old_number_that_nobody_has_names_the_new_one() {
+    let env = Env::new();
+    env.ok(&["add", "A"]);
+    let file = env.task_files().remove(0);
+    std::fs::write(
+        &file,
+        text_of(&file).replacen("\n---\n", "\nprev_ids:\n- 9\n---\n", 1),
+    )
+    .unwrap();
+    for args in [
+        vec!["show", "9"],
+        vec!["edit", "9", "--title", "x"],
+        vec!["rm", "9"],
+    ] {
+        let (code, value) = env.json(&args);
+        assert_eq!(code, 1);
+        assert_eq!(value["error"]["kind"], "TaskRenumbered");
+        assert_eq!(value["error"]["message"], "9번은 1번 \"A\"(으)로 바뀜");
+    }
+    assert_eq!(env.ok(&["show", "1"])["task"]["title"], "A");
+}
+
+/// Task 1 edited on both devices; the phone's copy arrives beside the Mac's.
+fn diverged() -> Devices {
+    let devices = Devices::new();
+    devices
+        .mac
+        .ok(&["edit", "1", "--title", "Mac에서 고친 제목"]);
+    wait_a_second();
+    devices.phone.ok(&["edit", "1", "--due", "2026-12-20"]);
+    let name = devices.phone.task_files().remove(0);
+    let name = name
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .replace(".md", ".sync-00000000.md");
+    std::fs::copy(
+        devices.phone.task_files().remove(0),
+        devices.mac.store.join("tasks").join(name),
+    )
+    .unwrap();
+    devices
+}
+
+#[test]
+fn f004_us2_copies_edited_apart_become_one_and_the_other_is_archived() {
+    let devices = diverged();
+    let shown = devices.mac.ok(&["show", "1"]);
+    assert_eq!(shown["task"]["title"], "기준 할 일");
+    assert_eq!(shown["task"]["due"], "2026-12-20");
+    assert_eq!(shown["reconciled"][0]["kind"], "merged");
+    assert_eq!(
+        shown["reconciled"][0]["conflicts"],
+        serde_json::json!(["1.1"])
+    );
+    assert_eq!(devices.mac.task_files().len(), 1);
+
+    let listed = devices.mac.ok(&["conflicts"]);
+    let entry = &listed["conflicts"][0];
+    assert_eq!(
+        (entry["name"].as_str(), entry["id"].as_u64()),
+        (Some("1.1"), Some(1))
+    );
+    assert!(entry["file"].as_str().unwrap().starts_with("conflicts/"));
+
+    let detail = devices.mac.ok(&["conflicts", "show", "1.1"]);
+    assert_eq!(detail["conflict"]["title"], "Mac에서 고친 제목");
+    assert_eq!(detail["current"]["title"], "기준 할 일");
+    assert_eq!(detail["differs"], serde_json::json!(["title", "due"]));
+
+    let (code, missing) = devices.mac.json(&["conflicts", "show", "7.7"]);
+    assert_eq!(
+        (code, missing["error"]["kind"].as_str()),
+        (1, Some("ConflictNotFound"))
+    );
+}
+
+#[test]
+fn f004_us2_restore_swaps_and_remove_needs_confirmation() {
+    let devices = diverged();
+    let mac = &devices.mac;
+    mac.ok(&["list"]);
+    let restored = mac.ok(&["conflicts", "restore", "1.1"]);
+    assert_eq!(restored["task"]["title"], "Mac에서 고친 제목");
+    assert_eq!(restored["task"]["due"], Value::Null);
+    assert_eq!(restored["archived"], "1.1");
+    assert_eq!(mac.ok(&["show", "1"])["task"]["title"], "Mac에서 고친 제목");
+    assert_eq!(
+        mac.ok(&["conflicts", "show", "1.1"])["conflict"]["due"],
+        "2026-12-20"
+    );
+
+    let (code, refused) = mac.json(&["conflicts", "remove", "1.1"]);
+    assert_eq!(
+        (code, refused["error"]["kind"].as_str()),
+        (2, Some("ConfirmationRequired"))
+    );
+    assert_eq!(
+        mac.ok(&["conflicts"])["conflicts"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        mac.ok(&["conflicts", "remove", "1.1", "--yes"])["removed"],
+        serde_json::json!(["1.1"])
+    );
+    assert_eq!(mac.ok(&["conflicts"])["conflicts"], serde_json::json!([]));
+    assert_eq!(
+        mac.ok(&["conflicts", "remove", "--all", "--yes"])["removed"],
+        serde_json::json!([])
+    );
+    assert_eq!(mac.ok(&["show", "1"])["task"]["title"], "Mac에서 고친 제목");
+}
+
+#[test]
+fn f004_us3_an_edit_after_a_removal_keeps_the_task_listed() {
+    let devices = Devices::new();
+    devices.mac.ok(&["rm", "1"]);
+    wait_a_second();
+    devices
+        .phone
+        .ok(&["edit", "1", "--detail", "삭제한 뒤에 고침"]);
+    devices.deliver_tasks();
+    let listed = devices.mac.ok(&["list"]);
+    assert_eq!(ids(&listed), [1]);
+    assert_eq!(listed["reconciled"][0]["kind"], "kept_after_trash");
+    assert_eq!(
+        devices.mac.ok(&["show", "1"])["task"]["detail"],
+        "삭제한 뒤에 고침\n"
+    );
+    assert_eq!(devices.mac.ok(&["trash"])["tasks"], serde_json::json!([]));
+}
+
+#[test]
+fn f004_remove_records_the_time_and_restore_drops_it() {
+    let env = Env::new();
+    env.ok(&["add", "A"]);
+    let before = text_of(&env.task_files()[0]);
+    let removed = env.ok(&["rm", "1"]);
+    let trashed = text_of(&env.store.join(removed["task"]["file"].as_str().unwrap()));
+    assert!(trashed.contains("\ntrashed: "));
+    env.ok(&["restore", "1"]);
+    assert_eq!(text_of(&env.task_files()[0]), before);
 }

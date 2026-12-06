@@ -124,8 +124,19 @@ fn a_copied_store_works_the_same() {
             assert!(attach::exists(&copy_root, path), "{path}");
         }
     }
+    let folder = fs::read_dir(copy_root.join("attachments"))
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|path| {
+            path.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("0002")
+        })
+        .unwrap();
     assert_eq!(
-        fs::read(copy_root.join("attachments/0002/source.txt")).unwrap(),
+        fs::read(folder.join("source.txt")).unwrap(),
         "원문  \n".as_bytes()
     );
 }

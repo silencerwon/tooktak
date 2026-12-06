@@ -2,15 +2,16 @@
 
 use serde_yaml_ng::{Mapping, Value};
 
-use crate::Timestamp;
 use crate::model::{
     Due, FORMAT_VERSION, Status, TITLE_MAX_CHARS, Task, format_timestamp, parse_timestamp,
 };
+use crate::{Timestamp, uid};
 
 /// A parsed task file. Values the file may omit are optional.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Parsed {
     pub id: Option<u32>,
+    pub uid: Option<String>,
     pub version: Option<u32>,
     pub title: String,
     pub status: Status,
@@ -22,6 +23,8 @@ pub struct Parsed {
     pub links: Vec<String>,
     pub attachments: Vec<String>,
     pub source_text: Option<String>,
+    pub prev_ids: Vec<u32>,
+    pub trashed: Option<Timestamp>,
     pub extra: Mapping,
     pub detail: String,
 }
@@ -29,8 +32,10 @@ pub struct Parsed {
 impl Parsed {
     /// Converts into a task. Fails when the number or the timestamps are missing.
     pub fn into_task(self) -> Result<Task, String> {
+        let uid = self.effective_uid();
         Ok(Task {
             id: self.id.ok_or("id가 없음")?,
+            uid,
             title: self.title,
             detail: self.detail,
             status: self.status,
@@ -42,8 +47,21 @@ impl Parsed {
             created: self.created.ok_or("created가 없음")?,
             updated: self.updated.ok_or("updated가 없음")?,
             completed: self.completed,
+            prev_ids: self.prev_ids,
+            trashed: self.trashed,
             format_version: self.version.unwrap_or(FORMAT_VERSION),
             extra: self.extra,
+        })
+    }
+
+    /// The identifier written in the file, or the one derived from its content.
+    pub fn effective_uid(&self) -> String {
+        self.uid.clone().unwrap_or_else(|| {
+            uid::derived(
+                self.id.zip(self.created.map(format_timestamp)),
+                &self.title,
+                &self.detail,
+            )
         })
     }
 }
@@ -120,6 +138,12 @@ pub fn parse(text_input: &str) -> Result<Parsed, String> {
     let id = take(&mut mapping, "id")
         .map(|v| positive(v, "id"))
         .transpose()?;
+    let uid = take(&mut mapping, "uid")
+        .map(|v| {
+            text(v, "uid")
+                .and_then(|raw| uid::normalize(&raw).ok_or("uid의 값이 UUID가 아님".to_string()))
+        })
+        .transpose()?;
     let title = text(take(&mut mapping, "title").ok_or("title이 없음")?, "title")?;
     let title = title.trim().to_string();
     if title.is_empty() || title.chars().count() > TITLE_MAX_CHARS {
@@ -165,8 +189,26 @@ pub fn parse(text_input: &str) -> Result<Parsed, String> {
         .map(|v| text(v, "source_text").and_then(|path| relative_path(path, "source_text")))
         .transpose()?;
 
+    let prev_ids = match take(&mut mapping, "prev_ids") {
+        None => Vec::new(),
+        Some(Value::Sequence(items)) => {
+            let mut ids = items
+                .into_iter()
+                .map(|item| positive(item, "prev_ids"))
+                .collect::<Result<Vec<_>, _>>()?;
+            ids.sort_unstable();
+            ids.dedup();
+            ids
+        }
+        Some(_) => return Err("prev_ids의 값이 목록이 아님".to_string()),
+    };
+    let trashed = take(&mut mapping, "trashed")
+        .map(|v| timestamp(v, "trashed"))
+        .transpose()?;
+
     Ok(Parsed {
         id,
+        uid,
         version,
         title,
         status,
@@ -178,6 +220,8 @@ pub fn parse(text_input: &str) -> Result<Parsed, String> {
         links: links.unwrap_or_default(),
         attachments,
         source_text,
+        prev_ids,
+        trashed,
         extra: mapping,
         detail: body.to_string(),
     })
@@ -196,6 +240,7 @@ pub fn serialize(task: &Task) -> String {
     let mut mapping = Mapping::new();
     put(&mut mapping, "tooktak", u64::from(task.format_version));
     put(&mut mapping, "id", u64::from(task.id));
+    put(&mut mapping, "uid", task.uid.clone());
     put(&mut mapping, "title", task.title.clone());
     put(&mut mapping, "status", task.status.as_str());
     if let Some(order) = task.order {
@@ -217,6 +262,13 @@ pub fn serialize(task: &Task) -> String {
     }
     if let Some(path) = &task.source_text {
         put(&mut mapping, "source_text", path.clone());
+    }
+    if !task.prev_ids.is_empty() {
+        let ids = task.prev_ids.iter().map(|id| Value::from(u64::from(*id)));
+        put(&mut mapping, "prev_ids", Value::Sequence(ids.collect()));
+    }
+    if let Some(trashed) = task.trashed {
+        put(&mut mapping, "trashed", format_timestamp(trashed));
     }
     for (key, value) in &task.extra {
         mapping.insert(key.clone(), value.clone());
