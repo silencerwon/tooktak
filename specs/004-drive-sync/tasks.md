@@ -21,7 +21,7 @@
 - 파일에 쓰는 형식은 `contracts/file-format.md`, 명령의 출력과 종료 코드는 `contracts/cli.md`를 따름
 - 정리의 모든 선택은 파일의 내용만으로 정함: 지금 시각, 기기 이름, 파일을 읽은 차례를 쓰지 않음
   - 예외는 `conflicts restore`와 `remove`가 쓰는 지금 시각뿐임
-- 파일을 바꿀 때는 기능 001의 `write_atomic`을 쓰고, 옮길 때는 새 위치에 먼저 쓴 뒤 원래 파일을 지움
+- 파일을 바꿀 때는 기능 001의 `write_atomic`을 쓰고 옮길 때는 새 위치에 먼저 쓴 뒤 원래 파일을 지움
 - `tooktak-core`에 네트워크와 키체인 의존성을 넣지 않음
 - 토큰, 클라이언트 ID, 클라이언트 보안 비밀을 파일, 로그, 명령의 인자, 테스트 자료, 커밋에 넣지 않음
 - 실제 Google 계정이 필요한 태스크에는 "(사용자)" 또는 "(실제 계정)"을 붙임: 사용자의 Google Cloud 설정이 끝나야 실행함
@@ -243,7 +243,7 @@
 
 **Purpose**: 세션이 열려 있는 동안의 동기화와 정리 결과의 안내
 
-- [ ] T053 [P] [US5] 자동 동기화의 테스트를 `plugin/hooks/` 의 기존 테스트 파일에 추가: 세션 시작과 5분마다 `sync --json`을 실행함, 연결하지 않은 저장 폴더에서는 실행하지 않음, 실패해도 패널과 도구가 동작함 (FR-050)
+- [ ] T053 [P] [US5] 자동 동기화의 테스트를 `plugin/hooks/`의 기존 테스트 파일에 추가: 세션 시작과 5분마다 `sync --json`을 실행함, 연결하지 않은 저장 폴더에서는 실행하지 않음, 실패해도 패널과 도구가 동작함 (FR-050)
 - [ ] T054 [US5] `plugin/hooks/register.tsx`와 `state.ts`에 자동 동기화를 구현 (T053 통과)
 - [ ] T055 [P] [US1] 도구의 테스트를 `plugin/hooks/tools.test.ts`에 추가하고 `tools.ts`를 고침: `list`의 결과에 `reconciled`와 `sync`를 넣음, `TaskRenumbered`의 메시지를 그대로 돌려줌
 - [ ] T056 [US1] `plugin/skills/tasks/SKILL.md`에 규칙을 더함: `reconciled`가 비어 있지 않으면 바뀐 번호와 보관한 사본을 알림, 충돌 보관함의 되살리기와 지우기는 명령줄을 안내함
