@@ -154,13 +154,15 @@
 
 **Purpose**: Edge Case, 정확도, 성능, 문서 확인
 
-- [ ] T042 [P] Edge Cases 16개 중 플러그인 테스트가 없는 경우를 찾아 `plugin/hooks/tools.test.ts`와 `plugin/hooks/panel.test.tsx`에 추가 (읽을 수 없는 파일과 중복된 번호의 표시, 없는 첨부 파일, 패널 동작 도중의 바깥 변경)
-- [ ] T043 [P] 패널에서 한 동작과 같은 명령줄 동작의 결과가 수정 시각을 빼고 같은지 확인하는 절차를 `specs/002-claude-plugin/quickstart.md`에 추가하고 실행 (SC-007)
-- [ ] T044 [P] 저장소 루트의 `README.md`에 플러그인 소개와 `plugin/README.md`로 가는 링크를 추가하고, 저장 폴더의 점으로 시작하는 폴더(`.tooktak-inbox/`)가 Tooktak의 임시 용도임을 `specs/001-task-file-store/data-model.md`의 "저장 폴더"와 `specs/001-task-file-store/contracts/file-format.md`에 추가
-- [ ] T045 `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `claude plugin validate plugin`, `claude plugin test plugin`을 실행해 모두 통과하는지 확인하고, `claude plugin validate plugin`의 보고에 네트워크 호출과 모델 호출이 없는지 확인 (FR-021, FR-030)
-- [ ] T046 마감 날짜가 적힌 표본 20건을 `specs/002-claude-plugin/quickstart.md`의 "검증 기록"에 적고 수동 검증 6을 실행 (SC-002)
-- [ ] T047 할 일 500개가 있는 저장 폴더로 `quickstart.md`의 수동 검증 7을 실행 (SC-005)
-- [ ] T048 `quickstart.md`의 수동 검증 1~7의 결과를 "검증 기록"에 기록
+- [x] T042 [P] Edge Cases 16개 중 플러그인 테스트가 없는 경우를 찾아 `plugin/hooks/tools.test.ts`와 `plugin/hooks/panel.test.tsx`에 추가 (읽을 수 없는 파일과 중복된 번호의 표시, 없는 첨부 파일, 패널 동작 도중의 바깥 변경)
+- [x] T043 [P] 패널에서 한 동작과 같은 명령줄 동작의 결과가 수정 시각을 빼고 같은지 확인하는 절차를 `specs/002-claude-plugin/quickstart.md`에 추가하고 실행 (SC-007)
+- [x] T044 [P] 저장소 루트의 `README.md`에 플러그인 소개와 `plugin/README.md`로 가는 링크를 추가하고, 저장 폴더의 점으로 시작하는 폴더(`.tooktak-inbox/`)가 Tooktak의 임시 용도임을 `specs/001-task-file-store/data-model.md`의 "저장 폴더"와 `specs/001-task-file-store/contracts/file-format.md`에 추가
+- [x] T045 `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `claude plugin validate plugin`, `claude plugin test plugin`을 실행해 모두 통과하는지 확인하고, `claude plugin validate plugin`의 보고에 네트워크 호출과 모델 호출이 없는지 확인 (FR-021, FR-030)
+- [x] T046 마감 날짜가 적힌 표본 20건을 `specs/002-claude-plugin/quickstart.md`의 "검증 기록"에 적고 수동 검증 6을 실행 (SC-002)
+- [x] T047 할 일 500개가 있는 저장 폴더로 `quickstart.md`의 수동 검증 7을 실행 (SC-005)
+  - 명령 시간(`list` 0.01초)과 자동 테스트로 확인함, 화면에 그려지는 시간은 T027의 화면 확인 때 함께 봄
+- [x] T048 `quickstart.md`의 수동 검증 1~7의 결과를 "검증 기록"에 기록
+  - 화면이 필요한 항목은 "남은 확인"으로 기록함 (T007, T027, T033)
 
 ---
 

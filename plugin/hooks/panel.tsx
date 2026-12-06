@@ -37,6 +37,18 @@ const note = (task: TaskSummary): string =>
     .filter(part => part !== '')
     .join(' · ')
 
+/** 목록에 두 번 이상 나오는 번호. */
+const repeatedIds = (tasks: readonly TaskSummary[]): Set<number> => {
+  const seen = new Set<number>()
+  const repeated = new Set<number>()
+  for (const task of tasks) {
+    if (seen.has(task.id)) repeated.add(task.id)
+    seen.add(task.id)
+  }
+
+  return repeated
+}
+
 const fileName = (path: string): string => path.split('/').pop() ?? path
 
 type RenderEvent = EventOf['ui.render']
@@ -117,6 +129,9 @@ export async function renderPanel(
 
   const shown = state.tasks.slice(0, state.shown)
   const rest = state.tasks.length - shown.length
+  const repeated = repeatedIds(state.tasks)
+  // 순서를 옮길 때 기준으로 삼는 이웃에서 번호가 중복된 할 일을 뺌.
+  const movable = state.tasks.filter(task => !repeated.has(task.id))
   const first = state.tasks[0]
   const done = state.lastDone
 
@@ -139,10 +154,20 @@ export async function renderPanel(
         <Text dimColor>대화에 내용을 던지면 할 일로 등록됩니다.</Text>
       )}
       {shown.map((task, index) => {
-        const prev = state.tasks[index - 1]
-        const next = state.tasks[index + 1]
-        const order = task.order
         const line = note(task)
+
+        // 번호가 같은 할 일은 어느 파일을 바꿀지 정할 수 없으므로 동작을 주지 않음.
+        if (repeated.has(task.id)) {
+          return (
+            <Box flexDirection="column">
+              <Text color="yellow">{`#${task.id} ${task.title} (번호 중복)`}</Text>
+              {line !== '' && <Text dimColor>{line}</Text>}
+            </Box>
+          )
+        }
+        const prev = movable[movable.indexOf(task) - 1]
+        const next = movable[movable.indexOf(task) + 1]
+        const order = task.order
 
         return (
           <Box flexDirection="column">
@@ -198,7 +223,7 @@ export async function renderPanel(
         />
       )}
       {state.problems.length > 0 && (
-        <Text color="yellow">{`읽지 못한 파일 ${state.problems.length}개`}</Text>
+        <Text color="yellow">{`문제가 있는 파일 ${state.problems.length}개`}</Text>
       )}
       {state.problems.map(problem => (
         <Text dimColor>{`${problem.file}: ${problem.message}`}</Text>

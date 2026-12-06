@@ -415,6 +415,72 @@ test('명령이 실패하면 kind와 message를 오류로 돌려줌', READY, asy
   })
 })
 
+test('remove, edit: 번호가 중복이면 DuplicateId를 그대로 돌려줌', READY, async ($, on) => {
+  const error = {
+    kind: 'DuplicateId',
+    message: '번호 2인 할 일이 여러 개여서 처리할 수 없음',
+  }
+  world(on, { stdout: JSON.stringify({ ok: false, error }) })
+
+  const removed = await $.tool.run({
+    tool: 'mcp__tooktak__remove',
+    tool_use_id: 't',
+    id: 2,
+  })
+  const edited = await $.tool.run({
+    tool: 'mcp__tooktak__edit',
+    tool_use_id: 'u',
+    id: 2,
+    status: 'done',
+  })
+
+  expect(removed.result).toBeUndefined()
+  expect(failure(removed)).toEqual(error)
+  expect(failure(edited)).toEqual(error)
+})
+
+test('show: 없는 첨부 파일의 표시와 problems를 고치지 않고 돌려줌', READY, async ($, on) => {
+  const task = {
+    id: 3,
+    title: '치과 예약',
+    attachments: [
+      { path: 'attachments/0003/a.png', exists: true },
+      { path: 'attachments/0003/lost.png', exists: false },
+    ],
+  }
+  const problems = [
+    { kind: 'missing_attachment', file: 'tasks/0003.md', message: '첨부 파일이 없음' },
+    { kind: 'duplicate_id', file: 'tasks/copy.md', message: '번호 2인 할 일이 여러 개임' },
+  ]
+  world(on, { stdout: JSON.stringify({ ok: true, task, problems }) })
+
+  const ran = await $.tool.run({ tool: 'mcp__tooktak__show', tool_use_id: 't', id: 3 })
+
+  expect(data(ran)).toEqual({ task, problems })
+})
+
+test('add, edit: 명령이 알린 problems를 결과에 포함함', READY, async ($, on) => {
+  const problems = [{ kind: 'unreadable', file: 'tasks/x.md', message: '깨짐' }]
+  world(on, {
+    stdout: JSON.stringify({ ok: true, task: { id: 1, title: '우유' }, problems }),
+  })
+
+  const added = await $.tool.run({
+    tool: 'mcp__tooktak__add',
+    tool_use_id: 't',
+    title: '우유',
+  })
+  const edited = await $.tool.run({
+    tool: 'mcp__tooktak__edit',
+    tool_use_id: 'u',
+    id: 1,
+    title: '두유',
+  })
+
+  expect(data(added)).toEqual({ task: { id: 1, title: '우유' }, problems })
+  expect(data(edited)).toEqual({ task: { id: 1, title: '우유' }, problems })
+})
+
 const said = ({ cause, fix }: { cause: string; fix: string }) => `${cause}. ${fix}`
 
 test('저장 폴더를 지정하지 않았으면 StoreNotSet과 지정하는 방법을 돌려줌', async ($, on) => {

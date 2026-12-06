@@ -2,9 +2,23 @@
 
 Tooktak은 할 일 하나를 Markdown 파일 하나로 저장하는 개인용 할 일 관리 도구입니다. 서버와 데이터베이스가 없고, 사용자가 지정한 저장 폴더의 파일이 유일한 원본입니다.
 
-현재 버전은 코어 라이브러리(`tooktak-core`)와 명령줄 도구(`tooktak`)를 제공합니다.
+현재 버전은 다음 세 가지를 제공합니다.
 
-Claude Code에서 할 일을 다루는 플러그인은 [plugin/README.md](plugin/README.md)에서 설명합니다.
+| 구성 요소 | 하는 일 |
+|---|---|
+| 코어 라이브러리(`tooktak-core`) | 할 일 파일을 읽고 쓰는 규칙을 구현합니다. |
+| 명령줄 도구(`tooktak`) | 터미널에서 할 일을 등록, 조회, 수정, 삭제합니다. |
+| Claude 플러그인(`plugin/`) | Claude Code의 대화와 패널에서 같은 저장 폴더를 다룹니다. |
+
+이 문서는 명령줄 도구를 설명합니다. Claude 플러그인의 설치와 사용법은 [plugin/README.md](plugin/README.md)에 있습니다.
+
+## Claude 플러그인
+
+Claude 플러그인은 `tooktak` 명령줄 도구를 실행해서 할 일을 읽고 씁니다. 플러그인을 쓰려면 아래 "설치"를 먼저 끝냅니다.
+
+- 대화에 글, 웹 주소, 캡처 이미지를 넣고 등록을 요청하면 Claude가 할 일로 정리해 등록합니다.
+- "이번 주에 뭐 해야 해?", "3번 완료"처럼 말하면 Claude가 할 일을 조회하고 바꿉니다.
+- 대화 입력란에 `/tooktak`을 입력하면 할 일 목록 패널이 열립니다.
 
 ## 설치
 
@@ -141,6 +155,8 @@ tooktak list --json
 └── trash/          삭제한 할 일과 그 첨부 파일
 ```
 
+저장 폴더 바로 아래의 점(`.`)으로 시작하는 폴더(예: `.tooktak-inbox/`)는 Tooktak이 임시로 쓰는 폴더입니다. Tooktak은 이 폴더의 파일을 예고 없이 지웁니다.
+
 할 일 파일은 YAML 프론트매터가 있는 Markdown입니다.
 
 ```markdown
@@ -178,4 +194,4 @@ cargo test --workspace
 cargo test --workspace --release -- --ignored
 ```
 
-설계 문서는 `specs/001-task-file-store/`에, 프로젝트 원칙은 `.specify/memory/constitution.md`에 있습니다.
+설계 문서는 `specs/001-task-file-store/`와 `specs/002-claude-plugin/`에, 프로젝트 원칙은 `.specify/memory/constitution.md`에 있습니다.

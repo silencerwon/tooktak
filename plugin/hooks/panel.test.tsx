@@ -194,6 +194,25 @@ test('50개를 보여 주고 더 보기로 50개씩 늘림', READY, async ($, on
   await ui.unmount()
 })
 
+test('할 일 500개: 50개만 먼저 그리고 더 보기로 전부 봄', READY, async ($, on) => {
+  const seen = world(
+    on,
+    Array.from({ length: 500 }, (_, i) => task(i + 1, i + 1)),
+  )
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+
+  // 패널을 여는 데 드는 명령은 list 한 번뿐임.
+  expect(seen.runs).toEqual([['list']])
+  expect(await ui.findAll({ type: 'Button', text: /^#\d+ / })).toHaveLength(50)
+  for (let page = 0; page < 9; page += 1) await ui.press({ key: 'more' })
+  expect(await ui.findAll({ type: 'Button', text: /^#\d+ / })).toHaveLength(500)
+  expect(await ui.find({ key: 'done-500' })).toBeDefined()
+  expect(await ui.find({ key: 'more' })).toBeUndefined()
+  await ui.unmount()
+})
+
 test('목록이 비면 안내를 보여 줌', READY, async ($, on) => {
   world(on)
 
@@ -214,8 +233,92 @@ test('problems가 있으면 개수와 파일 이름을 보여 줌', READY, async
   await $.command.run(OPEN)
   const ui = await $.ui.mount(PANE)
 
-  expect(await ui.find({ type: 'Text', text: /읽지 못한 파일 1개/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /tasks\/broken\.md/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /문제가 있는 파일 1개/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /tasks\/broken\.md: 깨짐/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('번호가 같은 할 일은 둘 다 보여 주되 번호 중복을 알리고 동작을 보여 주지 않음', READY, async ($, on) => {
+  const seen = world(on, [
+    task(1, 1),
+    task(2, 2, { title: '원본', file: 'tasks/0002.md' }),
+    task(2, 3, { title: '사본', file: 'tasks/copy.md' }),
+    task(4, 4),
+  ])
+  seen.problems = [
+    { kind: 'duplicate_id', file: 'tasks/0002.md', message: '번호 2인 할 일이 여러 개임' },
+    { kind: 'duplicate_id', file: 'tasks/copy.md', message: '번호 2인 할 일이 여러 개임' },
+  ]
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: '#2 원본 (번호 중복)' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '#2 사본 (번호 중복)' })).toBeDefined()
+  expect(await ui.find({ key: 'done-2' })).toBeUndefined()
+  expect(await ui.find({ key: 'open-2' })).toBeUndefined()
+  expect(await ui.find({ key: 'up-2' })).toBeUndefined()
+  expect(await ui.find({ key: 'down-2' })).toBeUndefined()
+  expect(await ui.find({ key: 'first-2' })).toBeUndefined()
+  // 번호가 하나뿐인 할 일의 동작은 그대로 둠.
+  expect(await ui.find({ key: 'done-1' })).toBeDefined()
+  expect(await ui.find({ key: 'done-4' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /문제가 있는 파일 2개/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /tasks\/copy\.md: 번호 2인 할 일이 여러 개임/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('없는 첨부 파일과 읽지 못한 파일이 함께 있으면 모두 알려 줌', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1)])
+  seen.problems = [
+    { kind: 'unreadable', file: 'tasks/broken.md', message: '깨짐' },
+    { kind: 'missing_attachment', file: 'tasks/0001.md', message: '첨부 파일이 없음: a.png' },
+  ]
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: /문제가 있는 파일 2개/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /첨부 파일이 없음: a\.png/ })).toBeDefined()
+  expect(await ui.find({ key: 'done-1' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('동작 도중에 바깥에서 목록이 바뀌면 명령을 그대로 실행하고 최신 상태를 보여 줌', READY, async ($, on) => {
+  const seen = world(on, [task(5, 1), task(6, 2), task(7, 3)])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+  seen.runs.length = 0
+  // 패널이 다시 읽기 전에 터미널에서 5번을 지우고 8번을 맨 앞에 넣음.
+  seen.tasks = [task(8, 1, { title: '밖에서 추가' }), task(7, 2), task(6, 3)]
+  await ui.press({ key: 'up-7' })
+
+  // 순서를 다시 계산하는 것은 코어이고, 패널은 결과를 다시 읽기만 함.
+  expect(seen.runs).toEqual([['edit', '7', '--order=2'], ['list']])
+  expect(await ui.find({ type: 'Button', text: '#8 밖에서 추가' })).toBeDefined()
+  expect(await ui.find({ key: 'done-5' })).toBeUndefined()
+  expect(await ui.find({ key: 'up-8' })).toBeUndefined()
+  expect(await ui.find({ key: 'up-7' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('번호가 중복된 할 일의 동작이 거부되면 원인을 보여 줌', READY, async ($, on) => {
+  const seen = world(on, [task(1, 1), task(2, 2)])
+
+  await $.command.run(OPEN)
+  const ui = await $.ui.mount(PANE)
+  // 패널이 다시 읽기 전에 바깥에서 2번의 사본이 생김.
+  seen.failEdit = {
+    kind: 'DuplicateId',
+    message: '번호 2인 할 일이 여러 개여서 처리할 수 없음',
+  }
+  seen.tasks = [task(1, 1), task(2, 2), task(2, 3, { file: 'tasks/copy.md' })]
+  await ui.press({ key: 'done-2' })
+
+  expect(await ui.find({ type: 'Text', text: /여러 개여서 처리할 수 없음/ })).toBeDefined()
+  expect(await ui.find({ key: 'undo' })).toBeUndefined()
+  expect(await ui.find({ key: 'done-2' })).toBeUndefined()
   await ui.unmount()
 })
 

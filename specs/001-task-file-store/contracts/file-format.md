@@ -39,6 +39,10 @@ source_text: attachments/0002/source.txt
   - 남는 글자가 없으면 `<번호 4자리>.md`
   - Tooktak은 파일 이름으로 할 일을 **찾아서는 안 됨**(MUST NOT)
   - 사용자는 파일 이름을 자유롭게 **바꿀 수 있음**(MAY)
+- 저장 폴더 바로 아래의 점(`.`)으로 시작하는 폴더는 Tooktak의 임시 용도
+  - 예: Claude 플러그인이 붙여 넣은 이미지를 잠시 두는 `.tooktak-inbox/`
+  - 이 폴더의 파일은 할 일 파일이 아니고, Tooktak이 예고 없이 지움
+  - 사용자의 파일을 이 폴더에 **두지 않을 것을 권장함**(SHOULD NOT)
 
 ## 구조
 
