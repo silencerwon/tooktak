@@ -170,7 +170,7 @@
 - [x] T026 성능 확인: quickstart.md의 수동 검증 6을 실행하고 결과를 `specs/003-panel-redesign/quickstart.md`의 검증 기록에 적음 (SC-007)
 - [x] T027 패널과 명령줄의 결과 비교: quickstart.md의 수동 검증 5를 패널이 실행하는 명령의 인자로 실행하고 결과를 검증 기록에 적음 (SC-006)
 - [x] T028 전체 확인: `claude plugin test plugin`, `claude plugin validate plugin`, `cargo test --workspace`, `git diff --stat main -- crates`(변경 없음)를 실행하고 결과를 검증 기록에 적음 (FR-023)
-- [ ] T029 화면 확인: 사용자가 quickstart.md의 수동 검증 1, 2, 3을 데스크톱 앱에서 실행하고 결과를 검증 기록에 적음
+- [x] T029 화면 확인: 사용자가 quickstart.md의 수동 검증 1, 2, 3을 데스크톱 앱에서 실행하고 결과를 검증 기록에 적음
 - [x] T030 시험용 패널 삭제: 이 세션의 mod 폴더에서 `tooktak-drag-spike`를 지우고 research.md의 "시험용 패널" 절에 지웠다고 적음
 
 ---
