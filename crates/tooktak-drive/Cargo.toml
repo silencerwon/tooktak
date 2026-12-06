@@ -1,0 +1,24 @@
+[package]
+name = "tooktak-drive"
+description = "Google Drive transport for Tooktak: sign-in, file transfer and the per-device sync record"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = "0.23"
+chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
+getrandom = "0.4"
+keyring = "4.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11.3"
+thiserror = "2"
+tooktak-core = { path = "../tooktak-core" }
+ureq = { version = "3.6", features = ["json"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

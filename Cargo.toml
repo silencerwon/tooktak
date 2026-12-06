@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/tooktak-core", "crates/tooktak-cli"]
+members = ["crates/tooktak-core", "crates/tooktak-cli", "crates/tooktak-drive"]
 
 [workspace.package]
 version = "0.1.0"

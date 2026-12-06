@@ -119,6 +119,44 @@ impl Store {
         Ok(folder)
     }
 
+    /// Takes a task file out of the list because the other side of a synchronization
+    /// deleted it. When the task is somewhere else (moved to the trash or renamed there)
+    /// the file is simply deleted; otherwise it goes to the trash, so that a deletion
+    /// nobody explained can be undone.
+    pub fn retire(&self, file: &str, now: Timestamp) -> Result<(), Error> {
+        use chrono::Timelike;
+        let path = self.root.join(file);
+        let Ok(bytes) = fs::read(&path) else {
+            return Ok(());
+        };
+        let task = std::str::from_utf8(&bytes)
+            .ok()
+            .and_then(|text| format::parse(text).ok())
+            .and_then(|parsed| parsed.into_task().ok());
+        let Some(mut task) = task.filter(|_| file.starts_with("tasks/")) else {
+            fs::remove_file(path)?;
+            return Ok(());
+        };
+        for dir in [TASKS_DIR, TRASH_TASKS_DIR] {
+            let elsewhere = self
+                .read_folder(dir)?
+                .entries
+                .iter()
+                .any(|entry| entry.file != file && entry.task.uid == task.uid);
+            if elsewhere {
+                fs::remove_file(path)?;
+                return Ok(());
+            }
+        }
+        task.trashed = Some(now.with_nanosecond(0).unwrap_or(now));
+        let stored = crate::store::StoredTask {
+            task,
+            file: file.to_string(),
+        };
+        self.move_task(&stored, TRASH_TASKS_DIR)?;
+        Ok(())
+    }
+
     /// Makes the leading number of a task file name match the task's number.
     fn fix_name(&self, file: &str, id: u32) -> Result<String, Error> {
         let Some((dir, name)) = file.rsplit_once('/') else {

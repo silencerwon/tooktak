@@ -10,6 +10,7 @@ pub mod query;
 pub mod reconcile;
 pub mod slug;
 pub mod store;
+pub mod syncplan;
 pub mod trash;
 pub mod uid;
 pub mod validate;

@@ -38,7 +38,7 @@ fn attached(stored: &StoredTask) -> impl Iterator<Item = &String> {
 
 impl Store {
     /// Writes the task into `to_dir` under a free name, then deletes the old file.
-    fn move_task(&self, stored: &StoredTask, to_dir: &str) -> Result<StoredTask, Error> {
+    pub(crate) fn move_task(&self, stored: &StoredTask, to_dir: &str) -> Result<StoredTask, Error> {
         let target_dir = self.root.join(to_dir);
         fs::create_dir_all(&target_dir)?;
         let name = free_name(&target_dir, file_name(&stored.file));
