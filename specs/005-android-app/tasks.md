@@ -37,13 +37,13 @@
 
 **Purpose**: 원칙 문서의 개정, 개발 환경, 실제 계정과 기기로 하는 확인
 
-- [ ] T001 원칙 문서 `.specify/memory/constitution.md`를 1.2.0으로 개정
+- [x] T001 원칙 문서 `.specify/memory/constitution.md`를 1.2.0으로 개정
   - 기술 제약의 UI 항목에 "Android 앱은 Kotlin과 Jetpack Compose, 코어는 UniFFI로 연결함"을 더함
   - 그 밖의 플랫폼의 UI 항목과 다른 원칙은 바꾸지 않음
   - 바뀐 내용과 이유(research.md의 R1)를 커밋 메시지에 적음
-- [ ] T002 `005-android-app` 브랜치에서 `cargo test --workspace`를 실행해 기준(통과 수)을 `quickstart.md`의 검증 기록에 적음
-- [ ] T003 Rust의 안드로이드 대상과 `cargo-ndk`를 설치 (`quickstart.md`의 1부 1번, 2번)
-- [ ] T004 (사용자) Android Studio에서 NDK를 설치 (`quickstart.md`의 1부 3번)
+- [x] T002 `005-android-app` 브랜치에서 `cargo test --workspace`를 실행해 기준(통과 수)을 `quickstart.md`의 검증 기록에 적음
+- [x] T003 Rust의 안드로이드 대상과 `cargo-ndk`를 설치 (`quickstart.md`의 1부 1번, 2번)
+- [x] T004 (사용자) Android Studio에서 NDK를 설치 (`quickstart.md`의 1부 3번)
 - [ ] T005 (사용자) Google Cloud 콘솔에서 안드로이드용 OAuth 클라이언트 둘을 만듦 (`quickstart.md`의 2부)
   - 앱의 패키지 이름 `io.github.silencerwon.tooktak`과 시험용 앱의 패키지 이름 `dev.tooktak.nanospike`
 - [ ] T006 시험용 앱 `spike/android-nano`에 인가 API를 붙임
@@ -64,24 +64,24 @@
 
 **⚠️ CRITICAL**: 이 단계가 끝나야 사용자 스토리를 시작함
 
-- [ ] T009 키체인과 브라우저 로그인을 `tooktak-drive`에서 `tooktak-cli`로 옮김 (research.md의 R11)
+- [x] T009 키체인과 브라우저 로그인을 `tooktak-drive`에서 `tooktak-cli`로 옮김 (research.md의 R11)
   - `crates/tooktak-drive/src/secrets.rs` → `crates/tooktak-cli/src/secrets.rs`
   - `crates/tooktak-drive/src/oauth.rs`의 `authorize`, `access_token`, PKCE와 로컬 주소의 코드, 그 테스트 → `crates/tooktak-cli/src/login.rs`
   - `oauth.rs`에 남는 `agent`, `offline`, `SCOPE`는 `crates/tooktak-drive/src/http.rs`로 옮기고 `oauth.rs`를 없앰
   - `keyring`, `base64`, `getrandom`을 `crates/tooktak-drive/Cargo.toml`에서 빼고 `crates/tooktak-cli/Cargo.toml`에 더함
   - `crates/tooktak-cli/src/sync_cmd.rs`의 사용처를 고침
   - 코드의 내용은 바꾸지 않고 위치만 옮김: `cargo test --workspace`가 옮기기 전과 같은 수로 통과함
-- [ ] T010 `crates/tooktak-drive/src/record.rs`의 함수가 동기화 기록의 폴더를 인자로 받게 고침 (research.md의 R11)
+- [x] T010 `crates/tooktak-drive/src/record.rs`의 함수가 동기화 기록의 폴더를 인자로 받게 고침 (research.md의 R11)
   - `set_state_dir`, 전역 값, 환경 변수와 `HOME`을 읽는 코드를 `tooktak-drive`에서 없앰
   - `TOOKTAK_STATE_DIR`과 `HOME`에서 폴더를 정하는 함수를 `crates/tooktak-cli/src/sync_cmd.rs`에 두고 `record`와 `sync`의 호출에 넘김
   - `crates/tooktak-drive/src/record_tests.rs`, `crates/tooktak-drive/tests/sync.rs`를 새 인자에 맞게 고침
   - `tooktak` 명령의 동작, 출력, 종료 코드가 그대로임: `crates/tooktak-cli/tests/cli.rs`를 고치지 않고 통과시킴
   - `cargo tree -p tooktak-drive`에 `keyring`이 없는지 확인
-- [ ] T011 새 크레이트 `crates/tooktak-mobile`의 뼈대를 만들고 워크스페이스의 `Cargo.toml`에 더함
+- [x] T011 새 크레이트 `crates/tooktak-mobile`의 뼈대를 만들고 워크스페이스의 `Cargo.toml`에 더함
   - `crate-type = ["cdylib", "lib"]`, `uniffi` 0.33
   - 이 크레이트의 `[lints.rust]`에서만 `unsafe_code = "allow"`로 둠 (research.md의 R2)
   - 바인딩을 만드는 실행 파일 `crates/tooktak-mobile/src/bin/uniffi-bindgen.rs`
-- [ ] T012 `crates/tooktak-core/src/query_tests.rs`에 `due_state`의 테스트를, `crates/tooktak-mobile/tests/api.rs`에 조회와 동기화의 통합 테스트를 작성 (실패 확인)
+- [x] T012 `crates/tooktak-core/src/query_tests.rs`에 `due_state`의 테스트를, `crates/tooktak-mobile/tests/api.rs`에 조회와 동기화의 통합 테스트를 작성 (실패 확인)
   - `due_state`: `data-model.md`의 `query::DueState` 표의 네 값, 날짜만 있는 마감일과 시각이 있는 마감일, 끝난 할 일
   - `Tooktak.open`이 저장 폴더를 만듦
   - `list(false)`의 차례가 코어의 목록 차례와 같고 `list(true)`가 끝난 할 일만 돌려줌
@@ -89,8 +89,8 @@
   - `status`가 연결 전에는 `connected = false`이고 읽지 못한 파일의 수를 `unreadable`에 넣음
   - `DirRemote`로 연결한 뒤 `sync`가 다른 저장 폴더의 변경을 받고 `SyncReport`를 돌려줌
   - 번호가 겹친 두 저장 폴더를 동기화하면 `SyncReport.notices`에 바뀐 번호의 문장이 들어감
-- [ ] T013 `crates/tooktak-core/src/query.rs`에 `DueState`와 `due_state`를 구현하고 `crates/tooktak-mobile/src/lib.rs`, `crates/tooktak-mobile/src/tasks.rs`에 `Tooktak.open`, `list`, `show`, `trashed`, `status`와 타입 `TaskRow`, `TaskDetail`, `Attachment`, `TaskStatus`, `DueState`, `SyncStatus`, `MobileError`를 구현 (`contracts/mobile-api.md`의 "만들기"와 "조회", `data-model.md`의 같은 이름의 절)
-- [ ] T014 `crates/tooktak-mobile/src/syncing.rs`에 `connect`, `sync`, `disconnect`, `SyncProgress`, `SyncReport`를 구현 (`contracts/mobile-api.md`의 "동기화", `data-model.md`의 `SyncReport`)
+- [x] T013 `crates/tooktak-core/src/query.rs`에 `DueState`와 `due_state`를 구현하고 `crates/tooktak-mobile/src/lib.rs`, `crates/tooktak-mobile/src/tasks.rs`에 `Tooktak.open`, `list`, `show`, `trashed`, `status`와 타입 `TaskRow`, `TaskDetail`, `Attachment`, `TaskStatus`, `DueState`, `SyncStatus`, `MobileError`를 구현 (`contracts/mobile-api.md`의 "만들기"와 "조회", `data-model.md`의 같은 이름의 절)
+- [x] T014 `crates/tooktak-mobile/src/syncing.rs`에 `connect`, `sync`, `disconnect`, `SyncProgress`, `SyncReport`를 구현 (`contracts/mobile-api.md`의 "동기화", `data-model.md`의 `SyncReport`)
   - 테스트가 `DirRemote`를 쓰도록 원격을 받는 안쪽 함수와 접근 토큰으로 `Drive`를 만드는 바깥 함수로 나눔
   - 정리가 알린 내용의 문장은 `tooktak-cli`가 쓰는 코어의 문구를 씀: 문구가 `tooktak-cli`에만 있으면 코어로 옮기고 `tooktak-cli`가 그것을 부르게 함
 - [ ] T015 `android/`에 Gradle 프로젝트를 만듦 (`android/settings.gradle.kts`, `android/build.gradle.kts`, `android/app/build.gradle.kts`, `android/gradle.properties`, `android/.gitignore`, 래퍼)
@@ -122,7 +122,7 @@
 
 ### Tests for User Story 1
 
-- [ ] T022 [P] [US1] `crates/tooktak-mobile/tests/api.rs`에 `set_status`의 테스트를 더함 (실패 확인)
+- [x] T022 [P] [US1] `crates/tooktak-mobile/tests/api.rs`에 `set_status`의 테스트를 더함 (실패 확인)
   - 완료로 바꾸면 `list(false)`에서 빠지고 `list(true)`에 나옴, 되돌리면 반대
   - 없는 번호는 `NotFound`
 - [ ] T023 [P] [US1] `…test/sync/SyncRunnerTest.kt`에 동기화 실행기의 테스트를 작성 (실패 확인, `data-model.md`의 "동기화 실행기의 상태")
@@ -133,7 +133,7 @@
 
 ### Implementation for User Story 1
 
-- [ ] T024 [US1] `crates/tooktak-mobile/src/tasks.rs`에 `set_status`를 구현 (`contracts/mobile-api.md`의 "바꾸기")
+- [x] T024 [US1] `crates/tooktak-mobile/src/tasks.rs`에 `set_status`를 구현 (`contracts/mobile-api.md`의 "바꾸기")
 - [ ] T025 [US1] `…/tooktak/sync/Auth.kt`에 인가 API로 접근 토큰을 받는 코드를 작성 (research.md의 R3)
   - 화면 없이 받기, 화면이 필요하면 액티비티가 띄울 요청을 돌려주기, 연결 끊기 때의 허용 취소
   - 연결 여부와 계정의 표시 이름을 `SharedPreferences`에 둠
@@ -166,11 +166,11 @@
 
 - US1의 연결과 동기화 실행기를 그대로 쓰는 작은 단계여서 US2보다 먼저 둠: 이후의 검증에서 올리지 못한 변경의 수를 봄
 
-- [ ] T033 [P] [US4] `crates/tooktak-mobile/tests/api.rs`에 `status`와 `disconnect`의 테스트를 더함 (실패 확인)
+- [x] T033 [P] [US4] `crates/tooktak-mobile/tests/api.rs`에 `status`와 `disconnect`의 테스트를 더함 (실패 확인)
   - 올리지 않은 변경 둘이 `to_upload = 2`로 나오고 동기화한 뒤 0이 됨
   - `disconnect` 뒤에 `connected = false`이고 저장 폴더의 할 일이 남음
   - 인증 오류로 끝난 동기화 뒤에 `needs_sign_in = true`
-- [ ] T034 [US4] `crates/tooktak-mobile/src/syncing.rs`에서 T033이 통과하도록 `status`와 `disconnect`를 마무리
+- [x] T034 [US4] `crates/tooktak-mobile/src/syncing.rs`에서 T033이 통과하도록 `status`와 `disconnect`를 마무리
 - [ ] T035 [US4] `…/tooktak/ui/settings/SettingsViewModel.kt`와 `…/tooktak/ui/settings/SettingsScreen.kt`에 설정 화면을 구현 (`contracts/screens.md`의 "설정")
   - 폼 채우기의 상태 줄은 "아직 없음"으로 두고 US3에서 채움
 - [ ] T036 [US4] `./gradlew test`와 `cargo test --workspace`를 통과시키고 커밋
@@ -185,7 +185,7 @@
 
 ### Tests for User Story 2
 
-- [ ] T037 [P] [US2] `crates/tooktak-mobile/tests/api.rs`에 `add`, `edit`, `remove`, `restore`의 테스트를 더함 (실패 확인)
+- [x] T037 [P] [US2] `crates/tooktak-mobile/tests/api.rs`에 `add`, `edit`, `remove`, `restore`의 테스트를 더함 (실패 확인)
   - `add`가 다음 번호와 `uid`를 주고 `attach`의 파일을 저장 폴더로 복사함
   - 빈 제목과 틀린 마감일은 `Invalid`
   - `edit`이 넣은 항목만 바꿈: `DueChange`의 `Keep`, `Clear`, `Set` (`data-model.md`의 `TaskInput`)
@@ -198,7 +198,7 @@
 
 ### Implementation for User Story 2
 
-- [ ] T039 [US2] `crates/tooktak-mobile/src/tasks.rs`에 `add`, `edit`, `remove`, `restore`와 `TaskInput`, `DueChange`를 구현 (`contracts/mobile-api.md`의 "바꾸기")
+- [x] T039 [US2] `crates/tooktak-mobile/src/tasks.rs`에 `add`, `edit`, `remove`, `restore`와 `TaskInput`, `DueChange`를 구현 (`contracts/mobile-api.md`의 "바꾸기")
 - [ ] T040 [US2] `…/tooktak/ui/form/FormState.kt`와 `…/tooktak/ui/form/FormViewModel.kt`에 폼의 상태와 저장을 구현 (`data-model.md`의 "등록 폼의 상태")
 - [ ] T041 [US2] `…/tooktak/ui/form/FormScreen.kt`에 등록과 수정 폼을 구현 (`contracts/screens.md`의 "폼")
   - 날짜 고르기와 시각 고르기, 지우기, 검증 문구, 닫을 때의 확인
@@ -220,11 +220,11 @@
 
 ### Tests for User Story 3
 
-- [ ] T046 [P] [US3] `crates/tooktak-core/src/dates_tests.rs`에 날짜 표현의 표 기반 테스트를 작성 (실패 확인)
+- [x] T046 [P] [US3] `crates/tooktak-core/src/dates_tests.rs`에 날짜 표현의 표 기반 테스트를 작성 (실패 확인)
   - `contracts/extract.md`의 "날짜 표현" 표의 모든 줄
   - 상대 날짜의 표현 20건 (SC-011): 오늘의 요일을 바꿔 가며 "이번 주", "다음 주", 요일만 있는 표현, 해가 넘어가는 날짜
   - 같은 입력에 같은 결과가 나오는지
-- [ ] T047 [P] [US3] `crates/tooktak-core/src/extract_tests.rs`에 지시문과 응답 읽기의 테스트를 작성 (실패 확인)
+- [x] T047 [P] [US3] `crates/tooktak-core/src/extract_tests.rs`에 지시문과 응답 읽기의 테스트를 작성 (실패 확인)
   - 지시문에 오늘 날짜, 받은 글, 응답 형식이 들어가고 글이 4,000자에서 잘림
   - 2026-12-08의 시험에서 받은 모양의 응답(코드 블록으로 감싼 JSON) 다섯 건을 읽음
   - JSON이 없거나 세 값이 모두 빈 응답은 `None`
@@ -237,9 +237,9 @@
 
 ### Implementation for User Story 3
 
-- [ ] T049 [US3] `crates/tooktak-core/src/dates.rs`에 `resolve`를 구현 (`contracts/extract.md`의 "날짜 표현", research.md의 R8)
-- [ ] T050 [US3] `crates/tooktak-core/src/extract.rs`에 `prompt`, `parse`, `Draft`를 구현 (`contracts/extract.md`의 "지시문"과 "응답")
-- [ ] T051 [US3] `crates/tooktak-mobile/src/filling.rs`에 `fill_prompt`, `fill_parse`, `resolve_date`를 내보냄 (`contracts/mobile-api.md`의 "폼 채우기")
+- [x] T049 [US3] `crates/tooktak-core/src/dates.rs`에 `resolve`를 구현 (`contracts/extract.md`의 "날짜 표현", research.md의 R8)
+- [x] T050 [US3] `crates/tooktak-core/src/extract.rs`에 `prompt`, `parse`, `Draft`를 구현 (`contracts/extract.md`의 "지시문"과 "응답")
+- [x] T051 [US3] `crates/tooktak-mobile/src/filling.rs`에 `fill_prompt`, `fill_parse`, `resolve_date`를 내보냄 (`contracts/mobile-api.md`의 "폼 채우기")
 - [ ] T052 [P] [US3] `…/tooktak/fill/FormFiller.kt`와 `…/tooktak/fill/NanoFormFiller.kt`를 작성 (`contracts/extract.md`의 `FormFiller`, research.md의 R7)
   - 상태 확인, 내려받기, 미리 불러 두기, 사진을 긴 변 1,536픽셀로 줄이기
   - `android/app/build.gradle.kts`에 `genai-prompt`를 더함
