@@ -94,6 +94,9 @@
   - CLI, MCP 서버, 모바일 앱이 같은 크레이트를 씀
 - **UI**: TypeScript + Svelte 웹 UI
   - 앱 포장은 Tauri 2
+  - 예외: Android 앱은 Kotlin + Jetpack Compose
+    - 코어는 UniFFI로 연결함
+    - 공유 받기, 기기 안의 모델, Google 로그인이 Android 고유의 API여서 Kotlin 코드가 필요함
 - **Claude 연동**: 패널(mod), 스킬, 파일 접근 도구를 묶은 Claude 플러그인 하나로 제공
 - **저장 공간**
   - 모든 기기는 자기 저장 폴더를 두고 Drive API로 Google Drive에 올리고 받음
@@ -138,4 +141,4 @@
 - 계획과 구현을 검토할 때 이 원칙을 지키는지 확인함
   - 원칙을 어긴 부분은 수정하거나 원칙을 먼저 개정함
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-07
+**Version**: 1.2.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-08
