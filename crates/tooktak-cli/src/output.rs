@@ -61,8 +61,8 @@ impl Extras {
             outcome,
             Outcome::Listed(_) | Outcome::SyncStatus | Outcome::Synced(_) | Outcome::Connected(_)
         );
-        let sync = shows_sync.then(|| record::status(store));
-        let pending = Record::load(store.root())
+        let sync = shows_sync.then(|| record::status(&crate::sync_cmd::state_dir(), store));
+        let pending = Record::load(&crate::sync_cmd::state_dir(), store.root())
             .map(|record| record.pending)
             .unwrap_or_default();
         // Archived copies are reported by the names `tooktak conflicts` shows.

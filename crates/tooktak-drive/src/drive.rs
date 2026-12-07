@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use tooktak_core::reconcile::sha256_hex;
 use tooktak_core::syncplan::RemoteFile;
 
-use crate::oauth::{agent, offline};
+use crate::http::{agent, offline};
 use crate::{Remote, SyncError};
 
 const API: &str = "https://www.googleapis.com/drive/v3/files";

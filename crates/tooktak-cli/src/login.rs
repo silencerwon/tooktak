@@ -11,27 +11,14 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use sha2::{Digest, Sha256};
 
-use crate::SyncError;
+use tooktak_drive::SyncError;
+use tooktak_drive::http::{SCOPE, agent, offline};
+
 use crate::secrets::Client;
 
-/// The only permission Tooktak asks for: files the app itself made.
-pub const SCOPE: &str = "https://www.googleapis.com/auth/drive.file";
 const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 const WAIT: Duration = Duration::from_secs(300);
-
-pub fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .http_status_as_error(false)
-        .timeout_global(Some(Duration::from_secs(120)))
-        .build()
-        .into()
-}
-
-/// A transport failure: the request never got an answer.
-pub fn offline(error: ureq::Error) -> SyncError {
-    SyncError::Offline(error.to_string())
-}
 
 fn random(bytes: usize) -> Result<String, SyncError> {
     let mut buffer = vec![0u8; bytes];
@@ -260,5 +247,5 @@ pub fn access_token(client: &Client, refresh: &str) -> Result<String, SyncError>
 }
 
 #[cfg(test)]
-#[path = "oauth_tests.rs"]
+#[path = "login_tests.rs"]
 mod tests;

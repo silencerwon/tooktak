@@ -6,10 +6,12 @@ use tooktak_core::model::parse_timestamp;
 use super::*;
 
 /// One record folder for every test of this process; each test has its own store folder.
-fn store() -> (tempfile::TempDir, Store) {
+fn state() -> &'static Path {
     static STATE: OnceLock<tempfile::TempDir> = OnceLock::new();
-    let state = STATE.get_or_init(|| tempfile::tempdir().unwrap());
-    set_state_dir(state.path().to_path_buf());
+    STATE.get_or_init(|| tempfile::tempdir().unwrap()).path()
+}
+
+fn store() -> (tempfile::TempDir, Store) {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open_or_create(dir.path().join("store")).unwrap();
     (dir, store)
@@ -27,30 +29,30 @@ fn add(store: &Store, title: &str) -> String {
 #[test]
 fn a_record_is_saved_outside_the_store_and_read_back() {
     let (_dir, store) = store();
-    assert!(Record::load(store.root()).is_none());
+    assert!(Record::load(state(), store.root()).is_none());
     let mut record = Record::new(store.root(), "folder-1", "Tooktak");
     record.last_sync = Some("2026-12-07T09:00:00+09:00".into());
     record.pending.insert("attachments/0001/a.png".into());
-    record.save(store.root()).unwrap();
+    record.save(state(), store.root()).unwrap();
 
-    let path = record_path(store.root());
+    let path = record_path(state(), store.root());
     assert!(!path.starts_with(store.root()));
     assert_eq!(path.file_stem().unwrap().len(), 16);
-    assert_eq!(Record::load(store.root()), Some(record));
+    assert_eq!(Record::load(state(), store.root()), Some(record));
 
-    Record::delete(store.root()).unwrap();
-    assert!(Record::load(store.root()).is_none());
-    Record::delete(store.root()).unwrap();
+    Record::delete(state(), store.root()).unwrap();
+    assert!(Record::load(state(), store.root()).is_none());
+    Record::delete(state(), store.root()).unwrap();
 }
 
 #[test]
 fn a_broken_record_is_no_record() {
     let (_dir, store) = store();
-    let path = record_path(store.root());
+    let path = record_path(state(), store.root());
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     for text in ["{ not json", "{}", r#"{"store":"x","folder_id":""}"#] {
         fs::write(&path, text).unwrap();
-        assert!(Record::load(store.root()).is_none(), "{text}");
+        assert!(Record::load(state(), store.root()).is_none(), "{text}");
     }
 }
 
@@ -92,7 +94,7 @@ fn names_starting_with_a_dot_and_other_folders_are_not_listed() {
 fn the_status_of_a_store_that_is_not_connected_says_only_that() {
     let (_dir, store) = store();
     add(&store, "하나");
-    assert_eq!(status(&store), Status::default());
+    assert_eq!(status(state(), &store), Status::default());
 }
 
 #[test]
@@ -116,13 +118,13 @@ fn the_status_counts_without_the_network() {
         .pending
         .insert("attachments/0009/not-here.png".into());
     record.pending.insert(kept.clone());
-    record.save(store.root()).unwrap();
+    record.save(state(), store.root()).unwrap();
 
     fs::write(store.root().join(&edited), "---\ntitle: 고침\n---\n").unwrap();
     fs::remove_file(store.root().join(&deleted)).unwrap();
     add(&store, "새것");
 
-    let status = status(&store);
+    let status = status(state(), &store);
     assert!(status.connected);
     assert_eq!(
         status.last_sync.as_deref(),

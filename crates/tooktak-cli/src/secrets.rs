@@ -4,7 +4,7 @@
 use keyring::Entry;
 use serde::{Deserialize, Serialize};
 
-use crate::SyncError;
+use tooktak_drive::SyncError;
 
 const SERVICE: &str = "tooktak-drive";
 const CLIENT: &str = "client";

@@ -1,7 +1,9 @@
 //! `tooktak` command-line entry point. Parses arguments, calls the core, prints the result.
 
 mod args;
+mod login;
 mod output;
+mod secrets;
 mod sync_cmd;
 
 use std::io::{IsTerminal, Read, Write};

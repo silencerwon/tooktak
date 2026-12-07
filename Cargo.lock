@@ -1713,12 +1713,18 @@ dependencies = [
 name = "tooktak-cli"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "chrono",
  "clap",
+ "getrandom 0.4.3",
+ "keyring",
+ "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "tooktak-core",
  "tooktak-drive",
+ "ureq",
 ]
 
 [[package]]
@@ -1738,13 +1744,9 @@ dependencies = [
 name = "tooktak-drive"
 version = "0.1.0"
 dependencies = [
- "base64",
  "chrono",
- "getrandom 0.4.3",
- "keyring",
  "serde",
  "serde_json",
- "sha2",
  "tempfile",
  "thiserror",
  "tooktak-core",
