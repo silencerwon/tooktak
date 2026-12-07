@@ -36,6 +36,29 @@ pub enum Reconciled {
     TrashedAfterEdit { uid: String, id: u32, title: String },
 }
 
+impl Reconciled {
+    /// The sentence that tells the user what happened.
+    pub fn notice(&self) -> String {
+        match self {
+            Reconciled::Renumbered {
+                title, prev_id, id, ..
+            } => format!("번호가 겹쳐서 \"{title}\"의 번호를 {prev_id}에서 {id}(으)로 바꿈"),
+            Reconciled::Merged {
+                id, title, files, ..
+            } => format!(
+                "{id}번 \"{title}\"의 다른 사본 {}개를 충돌 보관함에 둠",
+                files.len()
+            ),
+            Reconciled::KeptAfterTrash { id, title, .. } => {
+                format!("{id}번 \"{title}\"은(는) 삭제한 뒤에 고친 내용이 있어서 목록에 남김")
+            }
+            Reconciled::TrashedAfterEdit { id, title, .. } => format!(
+                "{id}번 \"{title}\"은(는) 고친 뒤에 삭제해서 휴지통에 둠, 고친 내용은 충돌 보관함에 둠"
+            ),
+        }
+    }
+}
+
 /// Lowercase hex SHA-256.
 pub fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)

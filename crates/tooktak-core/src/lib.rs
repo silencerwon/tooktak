@@ -2,7 +2,9 @@
 
 pub mod attach;
 pub mod conflicts;
+pub mod dates;
 pub mod error;
+pub mod extract;
 pub mod format;
 pub mod model;
 pub mod order;
@@ -18,7 +20,7 @@ pub mod validate;
 pub use conflicts::Conflict;
 pub use error::{Error, Problem, ProblemKind};
 pub use model::{Due, Status, Task};
-pub use query::{DueFilter, Filter};
+pub use query::{DueFilter, DueState, Filter};
 pub use reconcile::Reconciled;
 pub use store::{LoadReport, NewTask, Store, StoredTask, TaskEdit};
 

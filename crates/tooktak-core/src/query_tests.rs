@@ -199,3 +199,49 @@ fn search_combines_with_status_and_due() {
     };
     assert_eq!(ids(select(&tasks, &filter, now())), [2]);
 }
+
+#[test]
+fn a_task_without_a_due_date_or_a_finished_one_has_no_due_state() {
+    assert_eq!(
+        due_state(&stored(1, Status::Todo, None, None).task, now()),
+        DueState::None
+    );
+    for status in [Status::Done, Status::Cancelled] {
+        let task = stored(1, status, None, Some("2026-12-01")).task;
+        assert_eq!(due_state(&task, now()), DueState::None);
+    }
+}
+
+#[test]
+fn a_date_is_overdue_from_the_next_day() {
+    let state = |due| due_state(&stored(1, Status::Todo, None, Some(due)).task, now());
+    assert_eq!(state("2026-12-04"), DueState::Overdue);
+    assert_eq!(state("2026-12-05"), DueState::Today);
+    assert_eq!(state("2026-12-06"), DueState::Later);
+}
+
+#[test]
+fn a_time_today_is_today_until_it_passes() {
+    let state = |due| due_state(&stored(1, Status::Doing, None, Some(due)).task, now());
+    assert_eq!(state("2026-12-05T09:59:59+09:00"), DueState::Overdue);
+    assert_eq!(state("2026-12-05T18:00:00+09:00"), DueState::Today);
+    assert_eq!(state("2026-12-06T00:00:00+09:00"), DueState::Later);
+    // The date is the one in the time zone of `now`: 16:00 UTC is the 6th in Seoul.
+    assert_eq!(state("2026-12-05T16:00:00+00:00"), DueState::Later);
+}
+
+#[test]
+fn finished_tasks_come_latest_first() {
+    let at = |raw| parse_timestamp(raw);
+    let mut tasks = vec![
+        stored(1, Status::Done, None, None),
+        stored(2, Status::Todo, None, None),
+        stored(3, Status::Cancelled, None, None),
+        stored(4, Status::Done, None, None),
+    ];
+    tasks[0].task.completed = at("2026-12-03T10:00:00+09:00");
+    tasks[2].task.updated = at("2026-12-04T10:00:00+09:00").unwrap();
+    tasks[3].task.completed = at("2026-12-05T09:00:00+09:00");
+    let ids: Vec<u32> = finished(&tasks).iter().map(|s| s.task.id).collect();
+    assert_eq!(ids, [4, 3, 1]);
+}

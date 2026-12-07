@@ -6,7 +6,7 @@ use chrono::{Datelike, Duration};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::Timestamp;
-use crate::model::{Status, Task, end_of_day};
+use crate::model::{Due, Status, Task, end_of_day};
 use crate::store::StoredTask;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +47,47 @@ pub fn is_overdue(task: &Task, now: Timestamp) -> bool {
         && task
             .due
             .is_some_and(|due| due.deadline(*now.offset()) < now)
+}
+
+/// How the due date of a task stands against `now`. Screens show it; they do not work it out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DueState {
+    /// No due date, or the task is finished.
+    None,
+    Later,
+    /// Not overdue, and due on the date of `now`.
+    Today,
+    Overdue,
+}
+
+pub fn due_state(task: &Task, now: Timestamp) -> DueState {
+    let Some(due) = task.due.filter(|_| !task.status.is_finished()) else {
+        return DueState::None;
+    };
+    if is_overdue(task, now) {
+        return DueState::Overdue;
+    }
+    let date = match due {
+        Due::Date(date) => date,
+        Due::DateTime(at) => at.with_timezone(now.offset()).date_naive(),
+    };
+    if date == now.date_naive() {
+        DueState::Today
+    } else {
+        DueState::Later
+    }
+}
+
+/// The finished tasks, the one finished last first. A task without a completion time is
+/// placed by its last change.
+pub fn finished(tasks: &[StoredTask]) -> Vec<&StoredTask> {
+    let ended = |stored: &StoredTask| stored.task.completed.unwrap_or(stored.task.updated);
+    let mut selected: Vec<&StoredTask> = tasks
+        .iter()
+        .filter(|stored| stored.task.status.is_finished())
+        .collect();
+    selected.sort_by(|a, b| ended(b).cmp(&ended(a)).then(b.task.id.cmp(&a.task.id)));
+    selected
 }
 
 /// Filters and sorts tasks for listing.
