@@ -13,7 +13,7 @@ use tooktak_drive::dir::{self, DirRemote};
 use tooktak_drive::drive::{Drive, in_drive_app_folder};
 use tooktak_drive::record::{self, Record};
 use tooktak_drive::secrets::{self, Client};
-use tooktak_drive::{Outcome as Synced, Remote, SyncError, oauth, sync};
+use tooktak_drive::{Outcome as Synced, Remote, SyncError, oauth};
 
 use crate::output::Failure;
 
@@ -98,7 +98,28 @@ fn run(
                 tooktak_drive::sync::note_error(record, error, now);
             }
         })
-        .and_then(|mut remote| sync(store, remote.as_mut(), record, now, dry_run));
+        .and_then(|mut remote| {
+            // A long synchronization shows how far it is, on a terminal only.
+            let shown = std::io::stderr().is_terminal();
+            let mut progress = |done: usize, total: usize| {
+                if shown {
+                    eprint!("\r동기화 중: {done}/{total}");
+                }
+            };
+            let result = tooktak_drive::sync::sync_with(
+                store,
+                remote.as_mut(),
+                record,
+                now,
+                dry_run,
+                &mut progress,
+            );
+            if shown {
+                // Clears the progress line.
+                eprint!("\r\x1b[K");
+            }
+            result
+        });
     if !dry_run {
         // The record is saved after a failure too: it holds what did get through.
         record.save(store.root()).map_err(SyncError::from)?;

@@ -42,6 +42,51 @@ struct Run<'a> {
     failed: BTreeSet<String>,
     out: Outcome,
     now: Timestamp,
+    /// Told after every group of actions: how many are done, and how many there are.
+    progress: &'a mut dyn FnMut(usize, usize),
+    done: usize,
+    total: usize,
+}
+
+/// Actions a remote can take several of at once.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Batch {
+    Create,
+    Fetch,
+    Trash,
+}
+
+/// How many actions go to the remote in one group. A group's contents are held in memory.
+const GROUP: usize = 32;
+
+fn top(path: &str) -> &str {
+    path.split('/').next().unwrap_or(path)
+}
+
+/// The kind of group an action can join, and the top folder it belongs to: groups do not
+/// cross folders, so attachments still arrive before the tasks that name them.
+fn batch_of(action: &Action) -> Option<(Batch, &str)> {
+    match action {
+        Action::Upload {
+            path,
+            replace: None,
+        } => Some((Batch::Create, top(path))),
+        Action::Download { path, .. } => Some((Batch::Fetch, top(path))),
+        Action::RemoveRemote { path, .. } => Some((Batch::Trash, top(path))),
+        _ => None,
+    }
+}
+
+fn key_of(action: &Action) -> String {
+    match action {
+        Action::SideCopy { id, .. } | Action::RemoveRemote { id, .. } => id.clone(),
+        Action::Upload { path, .. }
+        | Action::Download { path, .. }
+        | Action::KeepBoth { path, .. }
+        | Action::RemoveLocal { path }
+        | Action::Adopt { path, .. }
+        | Action::Forget { path } => path.clone(),
+    }
 }
 
 fn is_task_file(path: &str) -> bool {
@@ -190,26 +235,129 @@ impl Run<'_> {
         }
     }
 
-    /// Runs the actions one by one. A file that fails is counted and left for the next
+    fn fail(&mut self, key: String, error: SyncError) {
+        self.failed.insert(key);
+        self.out.error.get_or_insert(error);
+    }
+
+    /// Takes a group of actions of one kind to the remote together.
+    fn act_group(&mut self, kind: Batch, group: &[&Action]) {
+        match kind {
+            Batch::Create => {
+                let mut files = Vec::new();
+                for action in group {
+                    let Action::Upload { path, .. } = action else {
+                        continue;
+                    };
+                    // A file that left since the plan was made is not an error.
+                    if let Ok(bytes) = fs::read(self.root().join(path)) {
+                        files.push((path.clone(), bytes));
+                    }
+                }
+                let results = self.remote.create_many(&files);
+                for ((path, bytes), result) in files.iter().zip(results) {
+                    match result {
+                        Ok(made) => {
+                            let id = made.id.clone();
+                            self.see(made);
+                            self.record
+                                .settle(self.store.root(), path, &id, &sha256_hex(bytes));
+                            self.out.uploaded += 1;
+                        }
+                        Err(error) => self.fail(path.clone(), error),
+                    }
+                }
+            }
+            Batch::Fetch => {
+                let wanted: Vec<(&String, &String)> = group
+                    .iter()
+                    .filter_map(|action| match action {
+                        Action::Download { path, id, .. } => Some((path, id)),
+                        _ => None,
+                    })
+                    .collect();
+                let ids: Vec<String> = wanted.iter().map(|(_, id)| (*id).clone()).collect();
+                let results = self.remote.download_many(&ids);
+                for ((path, id), result) in wanted.into_iter().zip(results) {
+                    let saved = result.and_then(|bytes| {
+                        self.save(path, &bytes)?;
+                        Ok(sha256_hex(&bytes))
+                    });
+                    match saved {
+                        Ok(hash) => {
+                            self.record.settle(self.store.root(), path, id, &hash);
+                            self.out.downloaded += 1;
+                        }
+                        Err(error) => self.fail(path.clone(), error),
+                    }
+                }
+            }
+            Batch::Trash => {
+                let wanted: Vec<(&String, &String)> = group
+                    .iter()
+                    .filter_map(|action| match action {
+                        Action::RemoveRemote { path, id } => Some((path, id)),
+                        _ => None,
+                    })
+                    .collect();
+                let ids: Vec<String> = wanted.iter().map(|(_, id)| (*id).clone()).collect();
+                let results = self.remote.trash_many(&ids);
+                for ((path, id), result) in wanted.into_iter().zip(results) {
+                    match result {
+                        Ok(()) => {
+                            self.view.retain(|file| &file.id != id);
+                            if self
+                                .record
+                                .files
+                                .get(path)
+                                .is_some_and(|file| &file.id == id)
+                            {
+                                self.record.files.remove(path);
+                            }
+                            self.out.removed_remote += 1;
+                        }
+                        Err(error) => self.fail(id.clone(), error),
+                    }
+                }
+            }
+        }
+    }
+
+    /// Runs the actions in order. Neighbouring actions of one kind and one folder go to the
+    /// remote as a group. A file that fails is counted and left for the next
     /// synchronization; the others go on (FR-053).
     fn run(&mut self, actions: &[Action]) {
-        for action in actions {
-            let key = match action {
-                Action::SideCopy { id, .. } | Action::RemoveRemote { id, .. } => id.clone(),
-                Action::Upload { path, .. }
-                | Action::Download { path, .. }
-                | Action::KeepBoth { path, .. }
-                | Action::RemoveLocal { path }
-                | Action::Adopt { path, .. }
-                | Action::Forget { path } => path.clone(),
-            };
-            if self.failed.contains(&key) {
+        let mut index = 0;
+        while index < actions.len() {
+            let action = &actions[index];
+            let Some(kind) = batch_of(action) else {
+                index += 1;
+                self.done += 1;
+                let key = key_of(action);
+                if !self.failed.contains(&key)
+                    && let Err(error) = self.act(action)
+                {
+                    self.fail(key, error);
+                }
                 continue;
+            };
+            let mut end = index + 1;
+            while end < actions.len()
+                && end - index < GROUP
+                && batch_of(&actions[end]) == Some(kind)
+            {
+                end += 1;
             }
-            if let Err(error) = self.act(action) {
-                self.failed.insert(key);
-                self.out.error.get_or_insert(error);
+            let group: Vec<&Action> = actions[index..end]
+                .iter()
+                .filter(|action| !self.failed.contains(&key_of(action)))
+                .collect();
+            if !group.is_empty() {
+                self.act_group(kind.0, &group);
             }
+            self.done += end - index;
+            index = end;
+            (self.progress)(self.done, self.total);
         }
     }
 
@@ -260,6 +408,18 @@ pub fn sync(
     now: Timestamp,
     dry_run: bool,
 ) -> Result<Outcome, SyncError> {
+    sync_with(store, remote, record, now, dry_run, &mut |_, _| {})
+}
+
+/// `sync` that tells `progress` how far it is: actions done, and actions in all.
+pub fn sync_with(
+    store: &Store,
+    remote: &mut dyn Remote,
+    record: &mut Record,
+    now: Timestamp,
+    dry_run: bool,
+    progress: &mut dyn FnMut(usize, usize),
+) -> Result<Outcome, SyncError> {
     let view = match remote.list() {
         Ok(files) => files,
         Err(error) => {
@@ -277,8 +437,12 @@ pub fn sync(
         failed: BTreeSet::new(),
         out: Outcome::default(),
         now,
+        progress,
+        done: 0,
+        total: 0,
     };
     let first = run.plan()?;
+    run.total = first.actions.len() + first.after_reconcile.len();
     if dry_run {
         count(&first, &mut run.out);
         return Ok(run.out);
@@ -293,6 +457,7 @@ pub fn sync(
     // A duplicate remote file leaves once its content is in the store folder.
     run.run(&first.after_reconcile);
     let second = run.plan()?;
+    run.total += second.actions.len();
     run.run(&second.actions);
 
     let Run {

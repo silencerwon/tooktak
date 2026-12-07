@@ -2,6 +2,8 @@
 //! (`drive.file`), so one listing returns the whole Tooktak folder.
 
 use std::collections::BTreeMap;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -18,6 +20,55 @@ const FILE_FIELDS: &str = "id,name,parents,mimeType,sha256Checksum,createdTime";
 /// Google asks for the resumable upload above this size.
 const SIMPLE_LIMIT: usize = 5 * 1024 * 1024;
 const DOWNLOAD_LIMIT: u64 = 4 * 1024 * 1024 * 1024;
+/// Requests in flight at once when several files are sent, fetched or removed.
+const WORKERS: usize = 8;
+/// How often a request is sent before a busy answer counts as a failure.
+const ATTEMPTS: u64 = 6;
+
+/// Runs `work` for every item on up to `WORKERS` threads. The results keep the order of
+/// the items.
+fn parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let next = AtomicUsize::new(0);
+    let done: Mutex<Vec<(usize, R)>> = Mutex::new(Vec::with_capacity(items.len()));
+    std::thread::scope(|scope| {
+        for _ in 0..WORKERS.min(items.len()) {
+            scope.spawn(|| {
+                loop {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(item) = items.get(index) else { break };
+                    let result = work(item);
+                    if let Ok(mut done) = done.lock() {
+                        done.push((index, result));
+                    }
+                }
+            });
+        }
+    });
+    let mut done = done
+        .into_inner()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    done.sort_by_key(|(index, _)| *index);
+    done.into_iter().map(|(_, result)| result).collect()
+}
+
+/// True when Google refused a request only because too many were sent at once.
+fn rate_limited(body: &Value) -> bool {
+    body["error"]["errors"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|error| error["reason"].as_str())
+        .any(|reason| reason == "rateLimitExceeded" || reason == "userRateLimitExceeded")
+}
+
+/// How long to wait before the next attempt: 1, 2, 4, 8, 16 seconds, plus up to a second
+/// so that requests sent together do not come back together.
+fn pause(attempt: u64) -> Duration {
+    let spread = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| u64::from(since.subsec_millis()));
+    Duration::from_millis((1000 << (attempt - 1).min(4)) + spread)
+}
 
 /// One entry of a listing.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -190,11 +241,23 @@ impl Drive {
                     .query_pairs(query.iter().copied())
                     .send(*bytes),
             };
-            let response = result.map_err(offline)?;
+            let mut response = result.map_err(offline)?;
             let status = response.status().as_u16();
+            if status == 403 {
+                // Google answers 403 both for "not allowed" and for "too many requests".
+                let body: Value = response.body_mut().read_json().unwrap_or(Value::Null);
+                if rate_limited(&body) && attempt < ATTEMPTS {
+                    std::thread::sleep(pause(attempt));
+                    continue;
+                }
+                let message = body["error"]["message"]
+                    .as_str()
+                    .unwrap_or("이유를 알 수 없음");
+                return Err(SyncError::Drive(format!("HTTP 403: {message}")));
+            }
             let busy = matches!(status, 429 | 500 | 502 | 503 | 504);
-            if busy && attempt < 3 {
-                std::thread::sleep(Duration::from_secs(attempt));
+            if busy && attempt < ATTEMPTS {
+                std::thread::sleep(pause(attempt));
                 continue;
             }
             return Ok(response);
@@ -338,6 +401,57 @@ impl Drive {
         )
     }
 
+    fn fetch(&self, id: &str) -> Result<Vec<u8>, SyncError> {
+        let url = format!("{API}/{id}");
+        let mut response =
+            Self::checked(self.send("GET", &url, &[("alt", "media")], Body::None)?)?;
+        response
+            .body_mut()
+            .with_config()
+            .limit(DOWNLOAD_LIMIT)
+            .read_to_vec()
+            .map_err(offline)
+    }
+
+    /// Makes a file in the folder `parent`.
+    fn create_in(&self, parent: &str, path: &str, bytes: &[u8]) -> Result<RemoteFile, SyncError> {
+        let name = path.rsplit('/').next().unwrap_or(path);
+        let meta = json!({ "name": name, "parents": [parent] });
+        let made = if bytes.len() > SIMPLE_LIMIT {
+            self.resumable("POST", UPLOAD, meta, bytes)?
+        } else {
+            let boundary = format!("tooktak-{}", &sha256_hex(bytes)[..24]);
+            let body = multipart(&meta, bytes, &boundary);
+            let kind = format!("multipart/related; boundary={boundary}");
+            let query = [("uploadType", "multipart"), ("fields", FILE_FIELDS)];
+            self.json("POST", UPLOAD, &query, Body::Bytes(&body, &kind))?
+        };
+        let id = made["id"]
+            .as_str()
+            .ok_or_else(|| SyncError::Drive("파일의 ID를 받지 못함".into()))?;
+        Ok(RemoteFile {
+            path: path.to_string(),
+            id: id.to_string(),
+            hash: self.hash_of(&made, bytes),
+            created: made["createdTime"].as_str().unwrap_or_default().to_string(),
+        })
+    }
+
+    fn discard(&self, id: &str) -> Result<(), SyncError> {
+        let url = format!("{API}/{id}");
+        let response = self.send(
+            "PATCH",
+            &url,
+            &[("fields", "id")],
+            Body::Json(json!({ "trashed": true })),
+        )?;
+        // A file that is already gone needs no removal.
+        if response.status().as_u16() == 404 {
+            return Ok(());
+        }
+        Self::checked(response).map(|_| ())
+    }
+
     fn hash_of(&self, value: &Value, bytes: &[u8]) -> String {
         value["sha256Checksum"]
             .as_str()
@@ -370,7 +484,7 @@ impl Remote for Drive {
             let hash = match &item.hash {
                 Some(hash) => hash.clone(),
                 // No hash from Drive: read the content once to know it.
-                None => sha256_hex(&self.download(&item.id)?),
+                None => sha256_hex(&self.fetch(&item.id)?),
             };
             listed.push(RemoteFile {
                 path,
@@ -403,44 +517,57 @@ impl Remote for Drive {
         }
         match body["sha256Checksum"].as_str() {
             Some(hash) => Ok(Some(hash.to_string())),
-            None => Ok(Some(sha256_hex(&self.download(id)?))),
+            None => Ok(Some(sha256_hex(&self.fetch(id)?))),
         }
     }
 
     fn download(&mut self, id: &str) -> Result<Vec<u8>, SyncError> {
-        let url = format!("{API}/{id}");
-        let mut response =
-            Self::checked(self.send("GET", &url, &[("alt", "media")], Body::None)?)?;
-        response
-            .body_mut()
-            .with_config()
-            .limit(DOWNLOAD_LIMIT)
-            .read_to_vec()
-            .map_err(offline)
+        self.fetch(id)
     }
 
     fn create(&mut self, path: &str, bytes: &[u8]) -> Result<RemoteFile, SyncError> {
         let parent = self.folder_for(path)?;
-        let name = path.rsplit('/').next().unwrap_or(path);
-        let meta = json!({ "name": name, "parents": [parent] });
-        let made = if bytes.len() > SIMPLE_LIMIT {
-            self.resumable("POST", UPLOAD, meta, bytes)?
-        } else {
-            let boundary = format!("tooktak-{}", &sha256_hex(bytes)[..24]);
-            let body = multipart(&meta, bytes, &boundary);
-            let kind = format!("multipart/related; boundary={boundary}");
-            let query = [("uploadType", "multipart"), ("fields", FILE_FIELDS)];
-            self.json("POST", UPLOAD, &query, Body::Bytes(&body, &kind))?
-        };
-        let id = made["id"]
-            .as_str()
-            .ok_or_else(|| SyncError::Drive("파일의 ID를 받지 못함".into()))?;
-        Ok(RemoteFile {
-            path: path.to_string(),
-            id: id.to_string(),
-            hash: self.hash_of(&made, bytes),
-            created: made["createdTime"].as_str().unwrap_or_default().to_string(),
-        })
+        self.create_in(&parent, path, bytes)
+    }
+
+    fn create_many(&mut self, files: &[(String, Vec<u8>)]) -> Vec<Result<RemoteFile, SyncError>> {
+        // Folders are made one at a time first: two requests for the same new folder
+        // would make it twice.
+        let mut results: Vec<Option<Result<RemoteFile, SyncError>>> = Vec::new();
+        let mut jobs: Vec<(usize, String)> = Vec::new();
+        for (index, (path, _)) in files.iter().enumerate() {
+            match self.folder_for(path) {
+                Ok(parent) => {
+                    jobs.push((index, parent));
+                    results.push(None);
+                }
+                Err(error) => results.push(Some(Err(error))),
+            }
+        }
+        let this = &*self;
+        let sent = parallel(&jobs, |(index, parent)| {
+            let (path, bytes) = &files[*index];
+            this.create_in(parent, path, bytes)
+        });
+        for ((index, _), result) in jobs.iter().zip(sent) {
+            results[*index] = Some(result);
+        }
+        results
+            .into_iter()
+            .map(|result| {
+                result.unwrap_or_else(|| Err(SyncError::Drive("올린 결과를 받지 못함".into())))
+            })
+            .collect()
+    }
+
+    fn download_many(&mut self, ids: &[String]) -> Vec<Result<Vec<u8>, SyncError>> {
+        let this = &*self;
+        parallel(ids, |id| this.fetch(id))
+    }
+
+    fn trash_many(&mut self, ids: &[String]) -> Vec<Result<(), SyncError>> {
+        let this = &*self;
+        parallel(ids, |id| this.discard(id))
     }
 
     fn update(&mut self, id: &str, bytes: &[u8]) -> Result<String, SyncError> {
@@ -460,18 +587,7 @@ impl Remote for Drive {
     }
 
     fn trash(&mut self, id: &str) -> Result<(), SyncError> {
-        let url = format!("{API}/{id}");
-        let response = self.send(
-            "PATCH",
-            &url,
-            &[("fields", "id")],
-            Body::Json(json!({ "trashed": true })),
-        )?;
-        // A file that is already gone needs no removal.
-        if response.status().as_u16() == 404 {
-            return Ok(());
-        }
-        Self::checked(response).map(|_| ())
+        self.discard(id)
     }
 }
 

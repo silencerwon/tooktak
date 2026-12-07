@@ -8,6 +8,7 @@ use tooktak_core::model::parse_timestamp;
 use tooktak_core::reconcile::sha256_hex;
 use tooktak_core::syncplan::RemoteFile;
 use tooktak_core::{NewTask, Store, TaskEdit, Timestamp};
+use tooktak_drive::sync::sync_with;
 use tooktak_drive::{Outcome, Record, Remote, SyncError, sync};
 
 #[derive(Default)]
@@ -21,6 +22,8 @@ struct Fake {
     /// Content another device writes just before the next upload to this path.
     race: Option<(String, Vec<u8>)>,
     offline: bool,
+    /// How many files each group of new files held.
+    groups: Vec<usize>,
 }
 
 impl Fake {
@@ -110,6 +113,14 @@ impl Remote for Fake {
         self.check(&self.path_of(id))?;
         self.files.remove(id);
         Ok(())
+    }
+
+    fn create_many(&mut self, files: &[(String, Vec<u8>)]) -> Vec<Result<RemoteFile, SyncError>> {
+        self.groups.push(files.len());
+        files
+            .iter()
+            .map(|(path, bytes)| self.create(path, bytes))
+            .collect()
     }
 }
 
@@ -322,6 +333,33 @@ fn a_file_that_fails_does_not_stop_the_others_and_goes_up_next_time() {
     assert_eq!((out.uploaded, out.failed, out.to_upload), (1, 0, 0));
     assert!(mac.record.last_error.is_none());
     settle(&mut mac, &mut phone, &mut drive);
+}
+
+#[test]
+fn many_new_files_go_up_in_groups_and_one_failure_stops_none() {
+    let (mut mac, mut phone, mut drive) = pair();
+    for n in 0..70 {
+        mac.add(&format!("묶음{n}"), "2026-12-05T10:00:00+09:00");
+    }
+    drive.broken.insert("tasks/0040-묶음38.md".into());
+    drive.groups.clear();
+    let mut seen = Vec::new();
+    let out = sync_with(
+        &mac.store,
+        &mut drive,
+        &mut mac.record,
+        at("2026-12-07T12:00:00+09:00"),
+        false,
+        &mut |done, total| seen.push((done, total)),
+    )
+    .unwrap();
+    assert_eq!((out.uploaded, out.failed, out.to_upload), (69, 1, 1));
+    assert_eq!(drive.groups, [32, 32, 6]);
+    assert_eq!(&seen[..3], [(32, 70), (64, 70), (70, 70)]);
+
+    drive.broken.clear();
+    settle(&mut mac, &mut phone, &mut drive);
+    assert_eq!(phone.titles().len(), 71);
 }
 
 #[test]
