@@ -9,7 +9,7 @@
 ## 준비
 
 ```bash
-cd /Users/silencer.cho/Projects/tooktak
+cd ~/Projects/tooktak
 export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
 cargo build --release
 cargo test --workspace

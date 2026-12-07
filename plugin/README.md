@@ -1,6 +1,6 @@
 # Tooktak 플러그인
 
-Tooktak 플러그인은 Claude Code에서 Tooktak 저장 폴더의 할 일을 다룹니다. 대화에 던진 글, 웹 주소, 캡처 이미지를 Claude가 할 일로 등록하고, 대화 옆의 패널이 할 일 목록을 보여 줍니다.
+Tooktak 플러그인은 Claude Code에서 Tooktak 저장 폴더의 할 일을 다룹니다. 대화에 던진 글, 웹 주소, 캡처 이미지를 Claude가 할 일로 등록하고 대화 옆의 패널이 할 일 목록을 보여 줍니다.
 
 플러그인은 `tooktak` 명령줄 도구를 실행해서 할 일을 읽고 씁니다. 저장 폴더의 파일이 유일한 원본입니다.
 
@@ -11,23 +11,28 @@ Tooktak 플러그인은 Claude Code에서 Tooktak 저장 폴더의 할 일을 �
 
 ## 설치
 
-1. 저장소 루트에서 `tooktak` 명령줄 도구를 설치합니다.
-
-```bash
-cargo install --path crates/tooktak-cli
-```
-
+1. `tooktak` 명령줄 도구를 설치합니다. 순서는 [저장소의 README](../README.md)의 "설치"를 따릅니다.
 2. 설치한 버전을 확인합니다.
 
 ```bash
 tooktak --version
 ```
 
-3. 저장소 루트에서 플러그인 폴더를 지정해 Claude Code를 실행합니다.
+3. 플러그인을 설치합니다. 터미널에서 실행한 Claude Code의 입력란에 아래 줄을 입력합니다.
+
+```text
+/plugin install tooktak --marketplace silencerwon/tooktak
+```
+
+셸에서는 아래 명령을 실행합니다.
 
 ```bash
-claude --plugin-dir plugin
+claude plugin install tooktak --marketplace silencerwon/tooktak
 ```
+
+4. Claude Code를 다시 시작합니다.
+
+데스크톱 앱에서는 입력란 옆의 +를 누르고 "Plugins"에서 마켓플레이스 `silencerwon/tooktak`을 추가한 뒤 플러그인을 추가합니다.
 
 ## 저장 폴더 지정
 
@@ -147,6 +152,12 @@ Claude가 도구를 처음 부를 때 Claude Code가 권한을 묻습니다. 묻
 | tooktak 실행 파일을 실행할 수 없음 | 세션의 PATH에 `tooktak`이 없습니다. | "tooktak 실행 파일 지정"의 순서를 따릅니다. |
 
 ## 개발
+
+복제한 저장소의 플러그인을 설치하지 않고 실행하려면 저장소 루트에서 플러그인 폴더를 지정합니다.
+
+```bash
+claude --plugin-dir plugin
+```
 
 테스트와 정적 검사는 저장소 루트에서 실행합니다.
 

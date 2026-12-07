@@ -1,6 +1,6 @@
 # Tooktak (툭탁)
 
-Tooktak은 할 일 하나를 Markdown 파일 하나로 저장하는 개인용 할 일 관리 도구입니다. 서버와 데이터베이스가 없고, 사용자가 지정한 저장 폴더의 파일이 유일한 원본입니다.
+Tooktak은 할 일 하나를 Markdown 파일 하나로 저장하는 개인용 할 일 관리 도구입니다. 서버와 데이터베이스가 없고 사용자가 지정한 저장 폴더의 파일이 유일한 원본입니다.
 
 현재 버전은 다음 세 가지를 제공합니다.
 
@@ -22,18 +22,28 @@ Claude 플러그인은 `tooktak` 명령줄 도구를 실행해서 할 일을 읽
 
 ## 설치
 
+아래 명령은 저장소를 `~/Projects/tooktak`에 복제한다고 가정합니다. 다른 폴더에 복제하면 경로를 바꿔서 실행합니다.
+
 1. Rust 1.100 이상을 설치합니다. 설치 방법은 [rustup 안내](https://rustup.rs)를 따릅니다.
-2. 저장소 루트에서 `tooktak`을 설치합니다.
+2. 저장소를 복제합니다.
 
 ```bash
-cargo install --path crates/tooktak-cli
+git clone https://github.com/silencerwon/tooktak.git ~/Projects/tooktak
 ```
 
-3. 설치한 버전을 확인합니다.
+3. `tooktak`을 설치합니다.
+
+```bash
+cargo install --path ~/Projects/tooktak/crates/tooktak-cli
+```
+
+4. 설치한 버전을 확인합니다.
 
 ```bash
 tooktak --version
 ```
+
+`tooktak`을 찾을 수 없다는 오류가 나오면 셸의 PATH에 `~/.cargo/bin`을 더합니다.
 
 ## 저장 폴더 지정
 
@@ -99,7 +109,7 @@ tooktak edit 2 --order 1
 tooktak edit 1 --status done
 ```
 
-- 순서는 1 이상의 정수이고, 숫자가 낮을수록 먼저 처리할 일입니다. 지정한 순서에 다른 할 일이 있으면 Tooktak은 그 할 일부터 이어진 할 일을 한 칸씩 뒤로 밉니다.
+- 순서는 1 이상의 정수이고 숫자가 낮을수록 먼저 처리할 일입니다. 지정한 순서에 다른 할 일이 있으면 Tooktak은 그 할 일부터 이어진 할 일을 한 칸씩 뒤로 밉니다.
 - 상태는 `inbox`(미분류), `todo`(할 일), `doing`(진행 중), `done`(완료), `cancelled`(취소) 중 하나입니다. 한국어 이름으로 지정해도 됩니다.
 - 완료하거나 취소한 할 일은 순서가 없습니다. 다시 끝나지 않은 상태로 바꾸면 맨 뒤 순서를 받습니다.
 - 마감일을 지우려면 `--no-due`를, 첨부 파일을 빼려면 `--detach <파일 이름>`을 씁니다.
@@ -235,7 +245,7 @@ updated: 2026-12-05T10:30:00+09:00
 - Tooktak은 프론트매터에서 모르는 키와 본문을 그대로 보존합니다.
 - `title`만 있는 파일을 `tasks/`에 넣으면 Tooktak이 번호, 순서, 생성 시각을 채웁니다.
 - `uid`는 할 일의 고유 식별자입니다. 이 값을 고치지 마십시오. 파일을 복사해서 새 할 일을 만들 때는 `uid` 줄과 `id` 줄을 지우십시오.
-- Tooktak은 읽을 수 없는 파일을 고치지 않고, 파일 이름과 원인을 목록 아래에 보고합니다.
+- Tooktak은 읽을 수 없는 파일을 고치지 않고 파일 이름과 원인을 목록 아래에 보고합니다.
 
 > **주의**: 프론트매터의 YAML 주석(`#`으로 시작하는 줄)은 Tooktak이 그 할 일을 수정할 때 사라집니다. 남길 메모는 본문이나 별도의 키에 쓰십시오.
 
@@ -254,3 +264,13 @@ cargo test --workspace --release -- --ignored
 ```
 
 설계 문서는 `specs/` 아래의 기능별 폴더에, 프로젝트 원칙은 `.specify/memory/constitution.md`에 있습니다.
+
+## 보안
+
+보안 문제를 알리는 방법은 [SECURITY.md](SECURITY.md)에 있습니다.
+
+## 라이선스
+
+[MIT](LICENSE)
+
+`.specify/`의 템플릿과 스크립트, `.claude/skills/speckit-*`의 스킬은 [Spec Kit](https://github.com/github/spec-kit)(MIT)에서 가져온 파일입니다.

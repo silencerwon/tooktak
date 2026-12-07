@@ -1,6 +1,9 @@
 {
   "name": "tooktak",
   "version": "0.1.0",
+  "author": { "name": "silencerwon" },
+  "license": "MIT",
+  "repository": "https://github.com/silencerwon/tooktak",
   "description": "Tooktak 저장 폴더의 할 일을 Claude와 함께 등록하고 관리합니다.",
   "types": "./types/index.d.ts",
   "userConfig": {

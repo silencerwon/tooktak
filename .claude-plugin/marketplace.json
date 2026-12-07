@@ -1,6 +1,7 @@
 {
   "name": "tooktak-local",
-  "owner": { "name": "tooktak" },
+  "description": "Tooktak 할 일 관리 플러그인을 배포하는 마켓플레이스입니다.",
+  "owner": { "name": "silencerwon" },
   "plugins": [
     {
       "name": "tooktak",

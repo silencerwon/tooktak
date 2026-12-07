@@ -4,6 +4,8 @@ description = "Google Drive transport for Tooktak: sign-in, file transfer and th
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
+repository.workspace = true
 
 [lints]
 workspace = true
