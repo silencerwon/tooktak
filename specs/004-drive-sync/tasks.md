@@ -247,7 +247,7 @@
 - [x] T054 [US5] `plugin/hooks/register.tsx`와 `state.ts`에 자동 동기화를 구현 (T053 통과)
 - [x] T055 [P] [US1] 도구의 테스트를 `plugin/hooks/tools.test.ts`에 추가하고 `tools.ts`를 고침: `list`의 결과에 `reconciled`와 `sync`를 넣음, `TaskRenumbered`의 메시지를 그대로 돌려줌
 - [x] T056 [US1] `plugin/skills/tasks/SKILL.md`에 규칙을 더함: `reconciled`가 비어 있지 않으면 바뀐 번호와 보관한 사본을 알림, 충돌 보관함의 되살리기와 지우기는 명령줄을 안내함
-- [ ] T057 (실제 계정) `quickstart.md`의 3-8을 실행해 결과를 검증 기록에 적음
+- [x] T057 (실제 계정) `quickstart.md`의 3-8을 실행해 결과를 검증 기록에 적음
 
 ---
 
