@@ -103,8 +103,15 @@ fn run(
         // The record is saved after a failure too: it holds what did get through.
         record.save(store.root()).map_err(SyncError::from)?;
     }
+    let out = result.map_err(|error| {
+        let mut failure = Failure::from(error);
+        // FR-053: a failed sync says how many local changes are still waiting.
+        let waiting = tooktak_drive::record::to_upload(store.root(), record);
+        failure.message = format!("{} (올리지 못한 변경: {waiting})", failure.message);
+        failure
+    })?;
     Ok(SyncReport {
-        out: result?,
+        out,
         duration_ms: started.elapsed().as_millis(),
         dry_run,
     })

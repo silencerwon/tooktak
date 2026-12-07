@@ -217,7 +217,7 @@
   - PKCE 값과 인증 주소를 만드는 부분은 단위 테스트를 먼저 작성함
 - [x] T046 [US5] `crates/tooktak-drive/src/drive.rs`에 `Remote`의 Drive 구현을 작성: 목록(쪽 넘김, 상위 폴더로 경로 만들기), 받기, 올리기(새 파일과 내용 바꾸기), 휴지통으로 옮기기, 폴더 만들기, 네트워크 오류는 `Offline`, 그 밖은 `DriveError`
 - [x] T047 [US5] `crates/tooktak-cli`에 `sync connect`, `sync`, `sync disconnect`를 구현 (`contracts/cli.md`의 "새 명령: 동기화", T040 통과)
-- [ ] T048 [US5] (실제 계정) `quickstart.md`의 3-2~3-7을 실행해 결과를 검증 기록에 적음
+- [x] T048 [US5] (실제 계정) `quickstart.md`의 3-2~3-7을 실행해 결과를 검증 기록에 적음
 
 **Checkpoint**: 두 저장 폴더가 Google Drive를 거쳐 같은 내용이 됨
 

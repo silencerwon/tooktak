@@ -160,6 +160,7 @@
 - 연결하지 않은 저장 폴더에서는 `NotConnected`
 - `--dry-run`: 할 동작의 수만 보여 주고 아무것도 바꾸지 않음 (결과의 `dry_run`이 `true`)
 - 로그인이 만료되었거나 Drive에 닿지 못하면 `AuthRequired`나 `Offline`으로 끝내고 원인을 동기화 기록의 `last_error`에 남김
+  - 오류의 `message` 끝에 올리지 못한 변경의 수를 `(올리지 못한 변경: N)`으로 붙임 (FR-053)
 
 ### `tooktak sync status`
 
