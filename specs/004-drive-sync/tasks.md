@@ -42,8 +42,8 @@
   - 클라이언트 값과 토큰은 `security` 명령으로 키체인의 서비스 `tooktak-drive-spike`에만 둠, 보안 비밀은 `getpass`로 받음
   - 시험 1~5: `research.md`의 "시험용 스크립트" 표, Drive에는 `tooktak-spike-<무작위 값>` 폴더만 만듦
   - 결과를 표로 출력하고 토큰과 보안 비밀은 출력하지 않음
-- [ ] T003 (사용자) `quickstart.md`의 2부에 따라 Google Cloud를 설정함
-- [ ] T004 (실제 계정) `drive_spike.py setup`과 `test`를 실행하고 시험 1~4의 결과를 `research.md`의 표에 적음
+- [x] T003 (사용자) `quickstart.md`의 2부에 따라 Google Cloud를 설정함
+- [x] T004 (실제 계정) `drive_spike.py setup`과 `test`를 실행하고 시험 1~4의 결과를 `research.md`의 표에 적음
   - 시험 1이 실패하면 구현을 멈추고 사용자에게 알림 (`research.md`의 R1)
   - 시험 3의 결과로 동기화에 쓸 해시(SHA-256 또는 MD5)를 `research.md`의 R11에 확정해 적음
   - T003과 T004를 기다리는 동안 Phase 2~5를 진행함
@@ -258,7 +258,7 @@
 - [x] T060 비밀 값의 점검: 저장소, 저장 폴더, 동기화 기록, 명령의 출력에 토큰과 보안 비밀이 없는지 `grep`으로 확인하고 결과를 검증 기록에 적음 (FR-044)
 - [x] T061 `cargo test --workspace`, `cargo clippy --workspace`, `claude plugin test plugin`, `claude plugin validate plugin`을 실행하고 `quickstart.md`의 1부 전체를 다시 실행해 검증 기록에 적음
 - [ ] T062 `drive_spike.py cleanup`을 실행한 뒤 `specs/004-drive-sync/spike/`를 지움 (시험 5를 마친 뒤)
-- [ ] T063 (실제 계정) 로그인한 지 8일 뒤에 시험 5를 실행하고 결과를 `research.md`에 적음, 7일에 만료되면 사용자에게 알리고 `spec.md`의 SC-013을 고침
+- [ ] T063 (실제 계정) 로그인한 지 8일 뒤(2026-12-15 이후)에 시험 5를 실행하고 결과를 `research.md`에 적음, 7일에 만료되면 사용자에게 알리고 `spec.md`의 SC-013을 고침
 
 ---
 
