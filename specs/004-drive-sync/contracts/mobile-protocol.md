@@ -20,7 +20,8 @@
 
 - Mac과 같은 Google Cloud 프로젝트의 OAuth 클라이언트를 **써야 함**(MUST)
 - 권한은 `https://www.googleapis.com/auth/drive.file`만 **요청해야 함**(MUST)
-- 토큰은 플랫폼의 보안 저장소(iOS 키체인, Android Keystore)에만 **둬야 함**(MUST)
+- 토큰을 보관하는 프로그램은 플랫폼의 보안 저장소(iOS 키체인, Android Keystore)에만 **둬야 함**(MUST)
+  - 안드로이드 앱(기능 005)은 토큰을 보관하지 않음: Google Play 서비스가 보관하고 갱신하며 앱은 접근 토큰을 메모리에만 둠
 - 토큰과 클라이언트 값을 저장 폴더와 Drive에 **써서는 안 됨**(MUST NOT)
 
 ## Google Drive의 구조

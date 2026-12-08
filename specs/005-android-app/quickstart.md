@@ -201,4 +201,6 @@ ls ~/Library/Android/sdk/ndk
 
 | 절 | 결과 | 확인한 날 |
 |---|---|---|
-| 3-1 ~ 3-12 | 아직 하지 않음 | |
+| 기준 (구현 전) | `cargo test --workspace` 229개 통과 | 2026-12-08 |
+| 자동 테스트 (구현 후) | `cargo test --workspace` 264개, `./gradlew testDebugUnitTest` 25개 통과, `./gradlew assembleDebug` 성공 | 2026-12-08 |
+| 3-1 ~ 3-12 | 아직 하지 않음 (실제 기기와 안드로이드용 OAuth 클라이언트가 필요함) | |

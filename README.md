@@ -2,15 +2,16 @@
 
 Tooktak은 할 일 하나를 Markdown 파일 하나로 저장하는 개인용 할 일 관리 도구입니다. 서버와 데이터베이스가 없고 사용자가 지정한 저장 폴더의 파일이 유일한 원본입니다.
 
-현재 버전은 다음 세 가지를 제공합니다.
+현재 버전은 다음 네 가지를 제공합니다.
 
 | 구성 요소 | 하는 일 |
 |---|---|
 | 코어 라이브러리(`tooktak-core`) | 할 일 파일을 읽고 쓰는 규칙을 구현합니다. |
 | 명령줄 도구(`tooktak`) | 터미널에서 할 일을 등록, 조회, 수정, 삭제합니다. |
 | Claude 플러그인(`plugin/`) | Claude Code의 대화와 패널에서 같은 저장 폴더를 다룹니다. |
+| 안드로이드 앱(`android/`) | 휴대폰에서 Google Drive와 맞춘 할 일을 보고 등록하고 고칩니다. |
 
-이 문서는 명령줄 도구를 설명합니다. Claude 플러그인의 설치와 사용법은 [plugin/README.md](plugin/README.md)에 있습니다.
+이 문서는 명령줄 도구를 설명합니다. Claude 플러그인의 설치와 사용법은 [plugin/README.md](plugin/README.md)에, 안드로이드 앱의 빌드와 설치 방법은 [android/README.md](android/README.md)에 있습니다.
 
 ## Claude 플러그인
 
@@ -262,6 +263,8 @@ cargo test --workspace
 ```bash
 cargo test --workspace --release -- --ignored
 ```
+
+안드로이드 앱의 테스트와 빌드는 [android/README.md](android/README.md)를 따릅니다.
 
 설계 문서는 `specs/` 아래의 기능별 폴더에, 프로젝트 원칙은 `.specify/memory/constitution.md`에 있습니다.
 

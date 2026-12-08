@@ -46,7 +46,8 @@
 - [x] T004 (사용자) Android Studio에서 NDK를 설치 (`quickstart.md`의 1부 3번)
 - [ ] T005 (사용자) Google Cloud 콘솔에서 안드로이드용 OAuth 클라이언트 둘을 만듦 (`quickstart.md`의 2부)
   - 앱의 패키지 이름 `io.github.silencerwon.tooktak`과 시험용 앱의 패키지 이름 `dev.tooktak.nanospike`
-- [ ] T006 시험용 앱 `spike/android-nano`에 인가 API를 붙임
+- [ ] T006 (하지 않기로 함, 2026-12-08) 시험용 앱 `spike/android-nano`에 인가 API를 붙임
+  - 실제 앱의 연결이 먼저 완성되어 시험 1과 시험 2를 실제 앱(`android/`)으로 실행함: 시험용 클라이언트(`dev.tooktak.nanospike`)는 만들지 않아도 됨
   - `play-services-auth`로 `drive.file`의 접근 토큰을 받아 Drive의 파일 목록(`files.list`)을 조회하고 이름과 수를 화면에 보여 줌
   - 토큰을 화면과 로그에 쓰지 않음
 - [ ] T007 (실제 기기) 시험 1을 실행하고 결과를 `research.md`의 시험 결과 표에 적음
@@ -93,20 +94,20 @@
 - [x] T014 `crates/tooktak-mobile/src/syncing.rs`에 `connect`, `sync`, `disconnect`, `SyncProgress`, `SyncReport`를 구현 (`contracts/mobile-api.md`의 "동기화", `data-model.md`의 `SyncReport`)
   - 테스트가 `DirRemote`를 쓰도록 원격을 받는 안쪽 함수와 접근 토큰으로 `Drive`를 만드는 바깥 함수로 나눔
   - 정리가 알린 내용의 문장은 `tooktak-cli`가 쓰는 코어의 문구를 씀: 문구가 `tooktak-cli`에만 있으면 코어로 옮기고 `tooktak-cli`가 그것을 부르게 함
-- [ ] T015 `android/`에 Gradle 프로젝트를 만듦 (`android/settings.gradle.kts`, `android/build.gradle.kts`, `android/app/build.gradle.kts`, `android/gradle.properties`, `android/.gitignore`, 래퍼)
+- [x] T015 `android/`에 Gradle 프로젝트를 만듦 (`android/settings.gradle.kts`, `android/build.gradle.kts`, `android/app/build.gradle.kts`, `android/gradle.properties`, `android/.gitignore`, 래퍼)
   - 버전은 plan.md의 Technical Context, 패키지 이름은 `io.github.silencerwon.tooktak`, `minSdk` 26
   - Compose, `navigation-compose`, `play-services-auth`, Coil, JNA(`@aar`), 테스트용 JUnit과 `kotlinx-coroutines-test`
-- [ ] T016 `android/app/build.gradle.kts`에 Rust 빌드를 묶음
+- [x] T016 `android/app/build.gradle.kts`에 Rust 빌드를 묶음
   - `cargo ndk -t arm64-v8a`로 `tooktak-mobile`을 빌드해 빌드 폴더의 `jniLibs`에 넣는 태스크
   - `uniffi-bindgen`으로 Kotlin 바인딩을 빌드 폴더에 만들어 소스 집합에 더하는 태스크
   - 두 태스크가 Kotlin 컴파일보다 먼저 돌게 함
-- [ ] T017 [P] `android/app/src/main/AndroidManifest.xml`과 백업 규칙 `android/app/src/main/res/xml/backup_rules.xml`, `android/app/src/main/res/xml/data_extraction_rules.xml`을 작성 (research.md의 R4)
+- [x] T017 [P] `android/app/src/main/AndroidManifest.xml`과 백업 규칙 `android/app/src/main/res/xml/backup_rules.xml`, `android/app/src/main/res/xml/data_extraction_rules.xml`을 작성 (research.md의 R4)
   - 인터넷 권한, 액티비티 하나, 자동 백업에서 `files/store/`와 `files/state/`를 뺌
-- [ ] T018 [P] `…/tooktak/ui/theme/Theme.kt`에 Material 3 테마를 작성 (밝은 모드와 어두운 모드, 시스템 설정을 따름)
-- [ ] T019 `…/tooktak/core/Core.kt`와 `…/tooktak/TooktakApp.kt`를 작성
+- [x] T018 [P] `…/tooktak/ui/theme/Theme.kt`에 Material 3 테마를 작성 (밝은 모드와 어두운 모드, 시스템 설정을 따름)
+- [x] T019 `…/tooktak/core/Core.kt`와 `…/tooktak/TooktakApp.kt`를 작성
   - `Core`: 창구의 함수를 입출력 디스패처에서 부르는 `suspend` 포장, 저장 폴더가 바뀔 때마다 값을 내는 흐름 하나
   - `TooktakApp`: `files/store/`와 `files/state/`로 `Tooktak.open`을 한 번 부르고 `Core`를 들고 있음
-- [ ] T020 `…/tooktak/MainActivity.kt`에 화면 이동의 틀을 작성 (`contracts/screens.md`의 "화면 사이의 이동")
+- [x] T020 `…/tooktak/MainActivity.kt`에 화면 이동의 틀을 작성 (`contracts/screens.md`의 "화면 사이의 이동")
   - 목록, 상세, 폼, 휴지통, 설정의 경로와 빈 화면
 - [ ] T021 (실제 기기) `./gradlew installDebug`로 휴대폰에 설치해 빈 목록 화면이 뜨고 `Tooktak.open`이 성공하는지 확인
 
@@ -125,7 +126,7 @@
 - [x] T022 [P] [US1] `crates/tooktak-mobile/tests/api.rs`에 `set_status`의 테스트를 더함 (실패 확인)
   - 완료로 바꾸면 `list(false)`에서 빠지고 `list(true)`에 나옴, 되돌리면 반대
   - 없는 번호는 `NotFound`
-- [ ] T023 [P] [US1] `…test/sync/SyncRunnerTest.kt`에 동기화 실행기의 테스트를 작성 (실패 확인, `data-model.md`의 "동기화 실행기의 상태")
+- [x] T023 [P] [US1] `…test/sync/SyncRunnerTest.kt`에 동기화 실행기의 테스트를 작성 (실패 확인, `data-model.md`의 "동기화 실행기의 상태")
   - 도는 동안 온 요청 여러 개가 끝난 뒤의 한 번으로 합쳐짐
   - 연결하지 않았거나 앱이 화면에 없으면 시작하지 않음
   - 토큰을 받지 못하면 `Auth` 실패로 끝남
@@ -134,24 +135,24 @@
 ### Implementation for User Story 1
 
 - [x] T024 [US1] `crates/tooktak-mobile/src/tasks.rs`에 `set_status`를 구현 (`contracts/mobile-api.md`의 "바꾸기")
-- [ ] T025 [US1] `…/tooktak/sync/Auth.kt`에 인가 API로 접근 토큰을 받는 코드를 작성 (research.md의 R3)
+- [x] T025 [US1] `…/tooktak/sync/Auth.kt`에 인가 API로 접근 토큰을 받는 코드를 작성 (research.md의 R3)
   - 화면 없이 받기, 화면이 필요하면 액티비티가 띄울 요청을 돌려주기, 연결 끊기 때의 허용 취소
   - 연결 여부와 계정의 표시 이름을 `SharedPreferences`에 둠
-- [ ] T026 [US1] `…/tooktak/sync/SyncRunner.kt`에 동기화 실행기를 구현 (research.md의 R5)
+- [x] T026 [US1] `…/tooktak/sync/SyncRunner.kt`에 동기화 실행기를 구현 (research.md의 R5)
   - 상태와 마지막 결과를 `StateFlow`로 내보냄
   - 앱이 화면에 나올 때와 `Core`의 변경 흐름에서 요청을 받음
-- [ ] T027 [US1] `…/tooktak/ui/list/ListViewModel.kt`와 `…/tooktak/ui/list/ListScreen.kt`에 목록 화면을 구현 (`contracts/screens.md`의 "목록")
+- [x] T027 [US1] `…/tooktak/ui/list/ListViewModel.kt`와 `…/tooktak/ui/list/ListScreen.kt`에 목록 화면을 구현 (`contracts/screens.md`의 "목록")
   - 탭 둘, 항목 한 줄, 마감일의 구분(`TaskRow.due_state`), 빈 목록, 읽지 못한 파일의 수
   - 완료 표시와 5초 동안의 "되돌리기"
   - 당겨서 동기화, 진행 줄
-- [ ] T028 [US1] `…/tooktak/ui/list/SyncBanner.kt`에 목록 위의 띠를 구현 (`contracts/screens.md`의 "동기화 표시")
+- [x] T028 [US1] `…/tooktak/ui/list/SyncBanner.kt`에 목록 위의 띠를 구현 (`contracts/screens.md`의 "동기화 표시")
   - 연결하지 않음과 "연결", 실패와 "다시 시도", 다시 로그인이 필요함과 "다시 로그인"
   - "연결"과 "다시 로그인"이 `contracts/screens.md`의 "연결의 흐름"을 실행함
-- [ ] T029 [US1] `…/tooktak/ui/detail/DetailViewModel.kt`와 `…/tooktak/ui/detail/DetailScreen.kt`에 상세 화면을 구현 (`contracts/screens.md`의 "상세")
+- [x] T029 [US1] `…/tooktak/ui/detail/DetailViewModel.kt`와 `…/tooktak/ui/detail/DetailScreen.kt`에 상세 화면을 구현 (`contracts/screens.md`의 "상세")
   - 사진의 미리 보기와 전체 화면, 아직 받지 못한 첨부의 표시, 원문 링크 열기, 원문 텍스트의 펼침과 복사
   - 완료와 되돌리기 (수정과 삭제의 버튼은 US2에서 붙임)
-- [ ] T030 [US1] `…/tooktak/ui/list/NoticeSheet.kt`에 정리의 알림을 구현 (FR-017, `contracts/screens.md`의 "정리의 알림")
-- [ ] T031 [US1] `./gradlew test`와 `cargo test --workspace`를 통과시키고 커밋
+- [x] T030 [US1] `…/tooktak/ui/list/NoticeSheet.kt`에 정리의 알림을 구현 (FR-017, `contracts/screens.md`의 "정리의 알림")
+- [x] T031 [US1] `./gradlew test`와 `cargo test --workspace`를 통과시키고 커밋
 - [ ] T032 [US1] (실제 기기) `quickstart.md`의 3-1, 3-2, 3-3을 실행하고 검증 기록에 적음
 
 **Checkpoint**: 휴대폰에서 목록을 보고 완료로 바꾸며 Mac과 맞음
@@ -171,9 +172,9 @@
   - `disconnect` 뒤에 `connected = false`이고 저장 폴더의 할 일이 남음
   - 인증 오류로 끝난 동기화 뒤에 `needs_sign_in = true`
 - [x] T034 [US4] `crates/tooktak-mobile/src/syncing.rs`에서 T033이 통과하도록 `status`와 `disconnect`를 마무리
-- [ ] T035 [US4] `…/tooktak/ui/settings/SettingsViewModel.kt`와 `…/tooktak/ui/settings/SettingsScreen.kt`에 설정 화면을 구현 (`contracts/screens.md`의 "설정")
+- [x] T035 [US4] `…/tooktak/ui/settings/SettingsViewModel.kt`와 `…/tooktak/ui/settings/SettingsScreen.kt`에 설정 화면을 구현 (`contracts/screens.md`의 "설정")
   - 폼 채우기의 상태 줄은 "아직 없음"으로 두고 US3에서 채움
-- [ ] T036 [US4] `./gradlew test`와 `cargo test --workspace`를 통과시키고 커밋
+- [x] T036 [US4] `./gradlew test`와 `cargo test --workspace`를 통과시키고 커밋
 
 ---
 
@@ -191,7 +192,7 @@
   - `edit`이 넣은 항목만 바꿈: `DueChange`의 `Keep`, `Clear`, `Set` (`data-model.md`의 `TaskInput`)
   - `remove` 뒤에 `trashed()`에 나오고 `restore` 뒤에 첨부 파일과 함께 `list(false)`에 나옴
   - 이 창구로 등록한 할 일 50개를 코어의 `Store::load`가 문제 없이 읽음 (SC-015)
-- [ ] T038 [P] [US2] `…test/ui/form/FormStateTest.kt`에 폼 상태의 테스트를 작성 (실패 확인, `data-model.md`의 "등록 폼의 상태")
+- [x] T038 [P] [US2] `…test/ui/form/FormStateTest.kt`에 폼 상태의 테스트를 작성 (실패 확인, `data-model.md`의 "등록 폼의 상태")
   - 고친 칸이 있으면 닫을 때 확인이 필요함, 없으면 필요하지 않음
   - 수정에서 고치지 않은 칸은 `TaskInput`에 들어가지 않음
   - 마감일을 지우면 `DueChange.Clear`
@@ -199,13 +200,13 @@
 ### Implementation for User Story 2
 
 - [x] T039 [US2] `crates/tooktak-mobile/src/tasks.rs`에 `add`, `edit`, `remove`, `restore`와 `TaskInput`, `DueChange`를 구현 (`contracts/mobile-api.md`의 "바꾸기")
-- [ ] T040 [US2] `…/tooktak/ui/form/FormState.kt`와 `…/tooktak/ui/form/FormViewModel.kt`에 폼의 상태와 저장을 구현 (`data-model.md`의 "등록 폼의 상태")
-- [ ] T041 [US2] `…/tooktak/ui/form/FormScreen.kt`에 등록과 수정 폼을 구현 (`contracts/screens.md`의 "폼")
+- [x] T040 [US2] `…/tooktak/ui/form/FormState.kt`와 `…/tooktak/ui/form/FormViewModel.kt`에 폼의 상태와 저장을 구현 (`data-model.md`의 "등록 폼의 상태")
+- [x] T041 [US2] `…/tooktak/ui/form/FormScreen.kt`에 등록과 수정 폼을 구현 (`contracts/screens.md`의 "폼")
   - 날짜 고르기와 시각 고르기, 지우기, 검증 문구, 닫을 때의 확인
-- [ ] T042 [US2] `…/tooktak/ui/list/ListScreen.kt`에 더하기 버튼을, `…/tooktak/ui/detail/DetailScreen.kt`에 수정과 삭제를 붙임
+- [x] T042 [US2] `…/tooktak/ui/list/ListScreen.kt`에 더하기 버튼을, `…/tooktak/ui/detail/DetailScreen.kt`에 수정과 삭제를 붙임
   - 삭제 뒤의 "삭제함: 제목"과 "되돌리기"
-- [ ] T043 [US2] `…/tooktak/ui/trash/TrashViewModel.kt`와 `…/tooktak/ui/trash/TrashScreen.kt`에 휴지통을 구현 (`contracts/screens.md`의 "휴지통")
-- [ ] T044 [US2] `./gradlew test`와 `cargo test --workspace`를 통과시키고 커밋
+- [x] T043 [US2] `…/tooktak/ui/trash/TrashViewModel.kt`와 `…/tooktak/ui/trash/TrashScreen.kt`에 휴지통을 구현 (`contracts/screens.md`의 "휴지통")
+- [x] T044 [US2] `./gradlew test`와 `cargo test --workspace`를 통과시키고 커밋
 - [ ] T045 [US2] (실제 기기) `quickstart.md`의 3-4, 3-5, 3-6을 실행하고 검증 기록에 적음
 
 **Checkpoint**: 휴대폰에서 한 등록, 수정, 삭제가 Mac과 맞음
@@ -229,7 +230,7 @@
   - 2026-12-08의 시험에서 받은 모양의 응답(코드 블록으로 감싼 JSON) 다섯 건을 읽음
   - JSON이 없거나 세 값이 모두 빈 응답은 `None`
   - `Draft`의 규칙 (`data-model.md`의 `extract::Draft`)
-- [ ] T048 [P] [US3] `…test/ui/form/FillingTest.kt`에 채워지는 폼의 테스트를 작성 (실패 확인, 가짜 `FormFiller`)
+- [x] T048 [P] [US3] `…test/ui/form/FillingTest.kt`에 채워지는 폼의 테스트를 작성 (실패 확인, 가짜 `FormFiller`)
   - 결과가 `touched`가 아닌 칸에만 들어감
   - 10초가 지나면 `Failed`가 되고 호출이 취소됨
   - `Unavailable`이면 모델을 부르지 않고 원문과 첨부만 채움
@@ -240,16 +241,16 @@
 - [x] T049 [US3] `crates/tooktak-core/src/dates.rs`에 `resolve`를 구현 (`contracts/extract.md`의 "날짜 표현", research.md의 R8)
 - [x] T050 [US3] `crates/tooktak-core/src/extract.rs`에 `prompt`, `parse`, `Draft`를 구현 (`contracts/extract.md`의 "지시문"과 "응답")
 - [x] T051 [US3] `crates/tooktak-mobile/src/filling.rs`에 `fill_prompt`, `fill_parse`, `resolve_date`를 내보냄 (`contracts/mobile-api.md`의 "폼 채우기")
-- [ ] T052 [P] [US3] `…/tooktak/fill/FormFiller.kt`와 `…/tooktak/fill/NanoFormFiller.kt`를 작성 (`contracts/extract.md`의 `FormFiller`, research.md의 R7)
+- [x] T052 [P] [US3] `…/tooktak/fill/FormFiller.kt`와 `…/tooktak/fill/NanoFormFiller.kt`를 작성 (`contracts/extract.md`의 `FormFiller`, research.md의 R7)
   - 상태 확인, 내려받기, 미리 불러 두기, 사진을 긴 변 1,536픽셀로 줄이기
   - `android/app/build.gradle.kts`에 `genai-prompt`를 더함
-- [ ] T053 [US3] `android/app/src/main/AndroidManifest.xml`에 글과 사진의 공유 받기를 더하고 `…/tooktak/MainActivity.kt`에서 공유 입력을 받아 폼(공유)을 엶 (`data-model.md`의 "공유 입력")
+- [x] T053 [US3] `android/app/src/main/AndroidManifest.xml`에 글과 사진의 공유 받기를 더하고 `…/tooktak/MainActivity.kt`에서 공유 입력을 받아 폼(공유)을 엶 (`data-model.md`의 "공유 입력")
   - 사진을 `cache/shared/`에 복사, 사진 여러 장, 새 인텐트로 다시 온 공유
-- [ ] T054 [US3] `…/tooktak/ui/form/FormViewModel.kt`와 `…/tooktak/ui/form/FormScreen.kt`에 공유로 연 폼을 구현 (`contracts/screens.md`의 "공유로 열었을 때 더 보이는 것")
+- [x] T054 [US3] `…/tooktak/ui/form/FormViewModel.kt`와 `…/tooktak/ui/form/FormScreen.kt`에 공유로 연 폼을 구현 (`contracts/screens.md`의 "공유로 열었을 때 더 보이는 것")
   - 채우는 중의 표시, 찾은 날짜 표현, 채우지 못함의 안내, 사진의 미리 보기, 원문 텍스트
   - 저장하거나 닫으면 임시 사본을 지우고 공유한 앱으로 돌아감
-- [ ] T055 [US3] `…/tooktak/ui/settings/SettingsScreen.kt`의 폼 채우기 줄을 채움 (FR-042)
-- [ ] T056 [US3] `./gradlew test`와 `cargo test --workspace`를 통과시키고 커밋
+- [x] T055 [US3] `…/tooktak/ui/settings/SettingsScreen.kt`의 폼 채우기 줄을 채움 (FR-042)
+- [x] T056 [US3] `./gradlew test`와 `cargo test --workspace`를 통과시키고 커밋
 - [ ] T057 [US3] (실제 기기) `quickstart.md`의 3-7부터 3-11까지를 실행하고 검증 기록에 적음
 
 **Checkpoint**: 공유한 문자가 채워진 폼으로 열리고 저장됨
@@ -261,9 +262,9 @@
 - [ ] T058 (실제 기기, 2026-12-16 이후) 시험 2의 뒷부분을 실행하고 결과를 `research.md`에 적음
   - 다시 허용을 요구하면 스펙의 Assumptions에 주기를 적음
 - [ ] T059 (실제 기기) `quickstart.md`의 3-12(동기화 도중의 강제 종료)를 실행하고 검증 기록에 적음
-- [ ] T060 [P] 화면 낭독기용 설명과 누르는 대상의 크기를 점검 (`contracts/screens.md`의 "접근성")
-- [ ] T061 [P] `README.md`에 안드로이드 앱의 절을 더하고 `android/README.md`에 빌드와 설치 방법을 적음 ("~합니다"체)
-- [ ] T062 [P] `specs/004-drive-sync/contracts/mobile-protocol.md`의 "인증"에서 Android Keystore의 문구를 이 기능의 결정(앱이 토큰을 보관하지 않음)과 맞게 고침
+- [x] T060 [P] 화면 낭독기용 설명과 누르는 대상의 크기를 점검 (`contracts/screens.md`의 "접근성")
+- [x] T061 [P] `README.md`에 안드로이드 앱의 절을 더하고 `android/README.md`에 빌드와 설치 방법을 적음 ("~합니다"체)
+- [x] T062 [P] `specs/004-drive-sync/contracts/mobile-protocol.md`의 "인증"에서 Android Keystore의 문구를 이 기능의 결정(앱이 토큰을 보관하지 않음)과 맞게 고침
 - [ ] T063 시험용 앱 `spike/android-nano`를 지우고 (사용자) Google Cloud의 시험용 클라이언트와 휴대폰의 "Tooktak 시험" 앱을 지움
 - [ ] T064 `cargo test --workspace`, `cargo clippy --workspace`, `./gradlew test`를 통과시키고 `quickstart.md`의 검증 기록을 마무리
 

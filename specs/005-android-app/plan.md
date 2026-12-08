@@ -37,7 +37,7 @@
 - 기기별 동기화 기록: `files/state/` (지워도 할 일을 잃지 않음)
 - 공유로 받은 사진의 임시 사본: `cache/shared/`
 - 로그인 정보: 앱이 보관하지 않음 (Google Play 서비스가 맡음)
-- 앱의 설정 값(연결한 계정의 표시 이름, 연결 여부): `SharedPreferences`
+- 앱의 설정 값: 없음 (연결 여부는 동기화 기록으로 판단함, research.md의 R13)
 
 **Testing**
 
