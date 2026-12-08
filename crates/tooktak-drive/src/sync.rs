@@ -135,8 +135,18 @@ impl Run<'_> {
         Ok(())
     }
 
+    /// The content of a local file with its size and modification time from before the
+    /// reading. The upload takes a while; the record keeps these, not the ones the file
+    /// has afterwards, so an edit made meanwhile is not taken for the uploaded content.
+    fn read(&self, path: &str) -> Option<(Vec<u8>, (u64, u64))> {
+        let full = self.root().join(path);
+        let seen = record::stat(&full).ok()?;
+        Some((fs::read(full).ok()?, seen))
+    }
+
     fn upload(&mut self, path: &str, replace: Option<syncplan::Base>) -> Result<(), SyncError> {
-        let Ok(bytes) = fs::read(self.root().join(path)) else {
+        // A file that left since the plan was made is not an error.
+        let Some((bytes, seen)) = self.read(path) else {
             return Ok(());
         };
         let hash = sha256_hex(&bytes);
@@ -146,7 +156,7 @@ impl Run<'_> {
             match self.remote.stat(&base.id)? {
                 Some(current) if current == base.hash => target = Some(base.id),
                 Some(current) if current == hash => {
-                    self.record.settle(self.store.root(), path, &base.id, &hash);
+                    self.record.settle_seen(path, &base.id, &hash, seen);
                     return Ok(());
                 }
                 Some(current) => {
@@ -172,7 +182,7 @@ impl Run<'_> {
                 id
             }
         };
-        self.record.settle(self.store.root(), path, &id, &hash);
+        self.record.settle_seen(path, &id, &hash, seen);
         self.out.uploaded += 1;
         Ok(())
     }
@@ -245,23 +255,24 @@ impl Run<'_> {
         match kind {
             Batch::Create => {
                 let mut files = Vec::new();
+                let mut stats = Vec::new();
                 for action in group {
                     let Action::Upload { path, .. } = action else {
                         continue;
                     };
                     // A file that left since the plan was made is not an error.
-                    if let Ok(bytes) = fs::read(self.root().join(path)) {
+                    if let Some((bytes, seen)) = self.read(path) {
                         files.push((path.clone(), bytes));
+                        stats.push(seen);
                     }
                 }
                 let results = self.remote.create_many(&files);
-                for ((path, bytes), result) in files.iter().zip(results) {
+                for (((path, bytes), seen), result) in files.iter().zip(stats).zip(results) {
                     match result {
                         Ok(made) => {
                             let id = made.id.clone();
                             self.see(made);
-                            self.record
-                                .settle(self.store.root(), path, &id, &sha256_hex(bytes));
+                            self.record.settle_seen(path, &id, &sha256_hex(bytes), seen);
                             self.out.uploaded += 1;
                         }
                         Err(error) => self.fail(path.clone(), error),

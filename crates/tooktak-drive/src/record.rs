@@ -128,7 +128,14 @@ impl Record {
 
     /// Notes that `path` has `hash` on both sides.
     pub fn settle(&mut self, root: &Path, path: &str, id: &str, hash: &str) {
-        let (size, mtime_ns) = stat(&root.join(path)).unwrap_or(NEVER);
+        self.settle_seen(path, id, hash, stat(&root.join(path)).unwrap_or(NEVER));
+    }
+
+    /// `settle` for a file that was read a while ago: `seen` is its size and modification
+    /// time from before the reading. A file edited since then no longer matches them, so
+    /// the next synchronization hashes it again and finds the edit.
+    pub fn settle_seen(&mut self, path: &str, id: &str, hash: &str, seen: (u64, u64)) {
+        let (size, mtime_ns) = seen;
         self.files.insert(
             path.to_string(),
             FileRecord {
