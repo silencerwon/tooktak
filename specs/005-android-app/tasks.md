@@ -44,7 +44,7 @@
 - [x] T002 `005-android-app` 브랜치에서 `cargo test --workspace`를 실행해 기준(통과 수)을 `quickstart.md`의 검증 기록에 적음
 - [x] T003 Rust의 안드로이드 대상과 `cargo-ndk`를 설치 (`quickstart.md`의 1부 1번, 2번)
 - [x] T004 (사용자) Android Studio에서 NDK를 설치 (`quickstart.md`의 1부 3번)
-- [ ] T005 (사용자) Google Cloud 콘솔에서 안드로이드용 OAuth 클라이언트 둘을 만듦 (`quickstart.md`의 2부)
+- [x] T005 (사용자) Google Cloud 콘솔에서 안드로이드용 OAuth 클라이언트 둘을 만듦 (`quickstart.md`의 2부)
   - 앱의 패키지 이름 `io.github.silencerwon.tooktak`과 시험용 앱의 패키지 이름 `dev.tooktak.nanospike`
 - [ ] T006 (하지 않기로 함, 2026-12-08) 시험용 앱 `spike/android-nano`에 인가 API를 붙임
   - 실제 앱의 연결이 먼저 완성되어 시험 1과 시험 2를 실제 앱(`android/`)으로 실행함: 시험용 클라이언트(`dev.tooktak.nanospike`)는 만들지 않아도 됨
@@ -109,7 +109,7 @@
   - `TooktakApp`: `files/store/`와 `files/state/`로 `Tooktak.open`을 한 번 부르고 `Core`를 들고 있음
 - [x] T020 `…/tooktak/MainActivity.kt`에 화면 이동의 틀을 작성 (`contracts/screens.md`의 "화면 사이의 이동")
   - 목록, 상세, 폼, 휴지통, 설정의 경로와 빈 화면
-- [ ] T021 (실제 기기) `./gradlew installDebug`로 휴대폰에 설치해 빈 목록 화면이 뜨고 `Tooktak.open`이 성공하는지 확인
+- [x] T021 (실제 기기) `./gradlew installDebug`로 휴대폰에 설치해 빈 목록 화면이 뜨고 `Tooktak.open`이 성공하는지 확인
 
 **Checkpoint**: Rust 코어가 들어간 앱이 휴대폰에서 열림
 
