@@ -8,7 +8,7 @@ use tooktak_drive::drive::Drive;
 use tooktak_drive::record::{self, Record};
 use tooktak_drive::{Remote, SyncError, sync};
 
-use crate::error::without_command;
+use crate::error::plain;
 use crate::{MobileError, Tooktak, now};
 
 /// Told how far a synchronization is: actions done, and actions in all.
@@ -141,7 +141,7 @@ impl Tooktak {
             connected: status.connected,
             last_sync: status.last_sync,
             needs_sign_in: error.is_some_and(|error| error.kind == "AuthRequired"),
-            last_error: error.map(|error| without_command(&error.message)),
+            last_error: error.map(|error| plain(&error.kind, &error.message)),
             to_upload: count(status.to_upload),
             pending_attachments: count(status.pending_attachments),
             conflicts: count(status.conflicts),

@@ -481,12 +481,14 @@ fn an_unreachable_remote_is_offline_and_is_remembered() {
     phone.connect(remote.path());
     let gone = remote.path().join("gone");
     let result = phone.app.sync_with(&mut DirRemote::new(&gone), &Quiet);
-    assert!(
-        matches!(result, Err(MobileError::Offline { .. })),
-        "{result:?}"
-    );
+    // The sentence says what to do and leaves out what the system reported.
+    let plain = "Google Drive에 닿지 못함. 네트워크 연결을 확인함";
+    match result {
+        Err(MobileError::Offline { text }) => assert_eq!(text, plain),
+        other => panic!("{other:?}"),
+    }
     let status = phone.app.status();
-    assert!(status.last_error.is_some());
+    assert_eq!(status.last_error.as_deref(), Some(plain));
     assert!(!status.needs_sign_in);
 }
 

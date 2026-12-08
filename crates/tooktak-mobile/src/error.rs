@@ -1,5 +1,6 @@
 //! The six kinds of failure a screen tells apart. See `data-model.md` "MobileError" of
-//! feature 005. The sentences are the ones the core and `tooktak-drive` wrote.
+//! feature 005. The sentences are the ones the core wrote; those of `tooktak-drive` are
+//! made plain for a phone (`plain`).
 
 use tooktak_core::Error;
 use tooktak_drive::SyncError;
@@ -35,6 +36,30 @@ pub(crate) fn without_command(sentence: &str) -> String {
     }
 }
 
+/// The sentence a screen shows for a failure of synchronization. `tooktak-drive` adds what
+/// the system or Drive reported ("io: failed to lookup address information"); that helps
+/// at a terminal and tells nothing on a phone, so the sentence says what to do instead.
+/// `kind` is `SyncError::kind`, `message` the sentence of `tooktak-drive`.
+pub(crate) fn plain(kind: &str, message: &str) -> String {
+    match kind {
+        "Offline" => "Google Drive에 닿지 못함. 네트워크 연결을 확인함".into(),
+        "DriveError" => {
+            let code = message
+                .split_once("HTTP ")
+                .map(|(_, rest)| rest.chars().take_while(char::is_ascii_digit).collect())
+                .filter(|code: &String| !code.is_empty());
+            match code {
+                Some(code) => format!(
+                    "Google Drive가 요청을 처리하지 못함 (HTTP {code}). 잠시 뒤에 다시 시도함"
+                ),
+                None => "Google Drive가 요청을 처리하지 못함. 잠시 뒤에 다시 시도함".into(),
+            }
+        }
+        "Io" | "KeychainUnavailable" => "기기의 파일을 읽거나 쓰지 못함".into(),
+        _ => without_command(message),
+    }
+}
+
 impl From<Error> for MobileError {
     fn from(error: Error) -> MobileError {
         let text = error.to_string();
@@ -51,7 +76,7 @@ impl From<Error> for MobileError {
 
 impl From<SyncError> for MobileError {
     fn from(error: SyncError) -> MobileError {
-        let text = without_command(&error.to_string());
+        let text = plain(error.kind(), &error.to_string());
         match error {
             SyncError::NotConnected => MobileError::Invalid {
                 text: "Google Drive에 연결되어 있지 않음".into(),
@@ -68,5 +93,54 @@ impl From<SyncError> for MobileError {
 impl From<std::io::Error> for MobileError {
     fn from(error: std::io::Error) -> MobileError {
         SyncError::from(error).into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text(error: SyncError) -> String {
+        MobileError::from(error).to_string()
+    }
+
+    #[test]
+    fn a_failure_is_told_without_what_the_system_reported() {
+        let lookup = "io: failed to lookup address information".to_string();
+        assert_eq!(
+            text(SyncError::Offline(lookup)),
+            "Google Drive에 닿지 못함. 네트워크 연결을 확인함"
+        );
+        assert_eq!(
+            text(SyncError::Drive("HTTP 503: backendError".into())),
+            "Google Drive가 요청을 처리하지 못함 (HTTP 503). 잠시 뒤에 다시 시도함"
+        );
+        assert_eq!(
+            text(SyncError::Drive("올릴 주소를 받지 못함".into())),
+            "Google Drive가 요청을 처리하지 못함. 잠시 뒤에 다시 시도함"
+        );
+        assert_eq!(
+            text(SyncError::Io(std::io::Error::other("os error 28"))),
+            "기기의 파일을 읽거나 쓰지 못함"
+        );
+    }
+
+    #[test]
+    fn a_remembered_failure_reads_the_same() {
+        assert_eq!(
+            plain("Offline", "Google Drive에 닿지 못함: io: os error 103"),
+            "Google Drive에 닿지 못함. 네트워크 연결을 확인함"
+        );
+        assert_eq!(
+            plain("DriveError", "Google Drive 오류: HTTP 500: internal"),
+            "Google Drive가 요청을 처리하지 못함 (HTTP 500). 잠시 뒤에 다시 시도함"
+        );
+        assert_eq!(
+            plain(
+                "AuthRequired",
+                "Google 로그인이 필요함: 만료됨. `tooktak sync connect`로 다시 연결함"
+            ),
+            "Google 로그인이 필요함: 만료됨"
+        );
     }
 }
