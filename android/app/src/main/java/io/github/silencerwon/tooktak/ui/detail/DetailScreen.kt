@@ -18,10 +18,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
+import io.github.silencerwon.tooktak.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -78,8 +82,8 @@ fun DetailScreen(id: UInt, onBack: () -> Unit, onEdit: () -> Unit) {
                     }
                 },
                 actions = {
-                    IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "수정") }
-                    IconButton(onClick = model::remove) { Icon(Icons.Filled.Delete, contentDescription = "삭제") }
+                    IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, contentDescription = "수정") }
+                    IconButton(onClick = model::remove) { Icon(Icons.Outlined.Delete, contentDescription = "삭제") }
                 },
             )
         },
@@ -96,9 +100,9 @@ fun DetailScreen(id: UInt, onBack: () -> Unit, onEdit: () -> Unit) {
             task.sourceText?.takeIf { it.isNotBlank() }?.let { SourceText(it.trim()) }
             val finished = task.row.status.isFinished()
             if (finished) {
-                OutlinedButton(onClick = model::toggleDone, modifier = Modifier.fillMaxWidth()) { Text("할 일로 되돌리기") }
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = model::toggleDone, modifier = Modifier.fillMaxWidth()) { Text("할 일로 되돌리기") }
             } else {
-                Button(onClick = model::toggleDone, modifier = Modifier.fillMaxWidth()) { Text("완료") }
+                Button(shape = MaterialTheme.shapes.small, onClick = model::toggleDone, modifier = Modifier.fillMaxWidth()) { Text("완료") }
             }
         }
     }
@@ -169,7 +173,16 @@ private fun AttachmentView(attachment: Attachment) {
                 modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).clickable { full = true },
                 contentScale = ContentScale.Fit,
             )
-        else -> Text("📎 ${attachment.name}", style = MaterialTheme.typography.bodyMedium)
+        else ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_attach),
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 6.dp).size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(attachment.name, style = MaterialTheme.typography.bodyMedium)
+            }
     }
     if (full) {
         Dialog(onDismissRequest = { full = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {

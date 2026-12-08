@@ -117,11 +117,11 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Text("확인하는 중")
             } else if (!status.connected) {
                 Text("연결하지 않음")
-                Button(onClick = connect) { Text("Google Drive에 연결") }
+                Button(shape = MaterialTheme.shapes.small, onClick = connect) { Text("Google Drive에 연결") }
             } else {
                 Text(if (status.needsSignIn) "연결됨 (다시 로그인이 필요함)" else "연결됨")
-                if (status.needsSignIn) Button(onClick = connect) { Text("다시 로그인") }
-                OutlinedButton(onClick = model::disconnect) { Text("연결 끊기") }
+                if (status.needsSignIn) Button(shape = MaterialTheme.shapes.small, onClick = connect) { Text("다시 로그인") }
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = model::disconnect) { Text("연결 끊기") }
             }
             HorizontalDivider()
 
@@ -134,7 +134,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 status.lastError?.let { Text("마지막 실패: $it", color = MaterialTheme.colorScheme.error) }
                 if (status.unreadable > 0u) Text("읽지 못한 파일 ${status.unreadable}개", color = MaterialTheme.colorScheme.error)
                 val running = ui.run is RunState.Running
-                Button(onClick = model::sync, enabled = status.connected && !running) {
+                Button(shape = MaterialTheme.shapes.small, onClick = model::sync, enabled = status.connected && !running) {
                     Text(if (running) "동기화하는 중" else "지금 동기화")
                 }
             }

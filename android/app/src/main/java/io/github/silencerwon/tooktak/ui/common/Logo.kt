@@ -145,7 +145,7 @@ fun ThrownLogo(
  * `onToggle` is called at the press, not after the filling.
  */
 @Composable
-fun TickCircle(done: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+fun TickCircle(done: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     // What is shown follows the press, before the store has answered.
     var shown by remember(done) { mutableStateOf(done) }
     val filled by animateFloatAsState(if (shown) 1f else 0f, tween(250), label = "tick")
@@ -158,6 +158,7 @@ fun TickCircle(done: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifie
             .size(48.dp)
             .toggleable(
                 value = shown,
+                enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(bounded = false, radius = 20.dp),
                 role = Role.Checkbox,

@@ -156,6 +156,7 @@
   - 저장 폴더와 동기화 실행기는 앱 전체에서 하나 (의존성 주입 도구를 쓰지 않고 `Application`이 들고 있음)
   - 첨부 사진의 표시: Coil 3.6
   - 디자인: Material 3, 시스템의 밝은 모드와 어두운 모드를 따름
+  - 색은 앱이 고정함: 배경화면의 색(Material You)을 쓰지 않음, 색과 로고와 움직임은 [design.md](./design.md)를 따름
 - **이유**: 화면이 다섯 개인 앱에 맞는 가장 단순한 구성 (원칙 VI)
 - **최소 버전**: Android 8.0 (API 26), ML Kit GenAI의 요구
 - **화면의 계약**: [contracts/screens.md](./contracts/screens.md)

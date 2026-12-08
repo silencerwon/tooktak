@@ -1,13 +1,21 @@
 package io.github.silencerwon.tooktak.ui.form
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -23,7 +31,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -43,7 +50,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -51,8 +60,10 @@ import coil3.compose.AsyncImage
 import io.github.silencerwon.tooktak.core.Core
 import io.github.silencerwon.tooktak.fill.pictureForModel
 import io.github.silencerwon.tooktak.ui.common.DueValue
+import io.github.silencerwon.tooktak.ui.common.ThrownLogo
 import io.github.silencerwon.tooktak.ui.common.app
 import io.github.silencerwon.tooktak.ui.common.label
+import io.github.silencerwon.tooktak.ui.common.motionOff
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -105,11 +116,26 @@ fun FormScreen(request: FormRequest, onClose: () -> Unit) {
     }
     val state by model.state.collectAsStateWithLifecycle()
     val saved by model.saved.collectAsStateWithLifecycle()
+    // A shared task is thrown in before the form closes; the saving is already done.
+    var thrown by remember { mutableStateOf(false) }
     LaunchedEffect(saved) {
         if (saved) {
-            if (state.mode !is FormMode.Edit) app.announcer.say("등록함: ${state.title.value.trim()}")
-            onClose()
+            if (state.mode is FormMode.Shared) {
+                thrown = true
+            } else {
+                if (state.mode !is FormMode.Edit) app.announcer.say("등록함: ${state.title.value.trim()}")
+                onClose()
+            }
         }
+    }
+    if (thrown) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                ThrownLogo(Modifier.size(120.dp), millis = 500, onEnd = onClose)
+                Text("등록함", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        return
     }
 
     var asking by remember { mutableStateOf(false) }
@@ -155,10 +181,7 @@ fun FormScreen(request: FormRequest, onClose: () -> Unit) {
                 supportingText = state.error?.let { message -> { Text(message) } },
             )
             when (state.filling) {
-                FillState.Running -> {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text("내용을 읽는 중", style = MaterialTheme.typography.bodySmall)
-                }
+                FillState.Running -> Reading()
                 FillState.Failed, FillState.Unavailable ->
                     Text(
                         text = "자동으로 채우지 못함. 직접 입력해 주세요",
@@ -206,6 +229,31 @@ fun FormScreen(request: FormRequest, onClose: () -> Unit) {
     }
 }
 
+/**
+ * Shown while the form is being filled: pale bars where the values will come, slowly
+ * getting lighter and darker (design.md "움직임").
+ */
+@Composable
+private fun Reading() {
+    val light = if (motionOff()) {
+        0.6f
+    } else {
+        val pulse = rememberInfiniteTransition(label = "reading")
+        val value by pulse.animateFloat(0.3f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "light")
+        value
+    }
+    val bar = MaterialTheme.colorScheme.surfaceVariant
+    Column(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf(0.7f, 0.45f).forEach { width ->
+            Box(Modifier.fillMaxWidth(width).height(14.dp).graphicsLayer { alpha = light }.background(bar, MaterialTheme.shapes.small))
+        }
+        Text("내용을 읽는 중", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DueField(due: DueValue?, dateText: String, onChange: (DueValue?) -> Unit) {
@@ -214,9 +262,9 @@ private fun DueField(due: DueValue?, dateText: String, onChange: (DueValue?) -> 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("마감일", style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { pickingDate = true }) { Text(due?.copy(time = null)?.label() ?: "날짜 고르기") }
+            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { pickingDate = true }) { Text(due?.copy(time = null)?.label() ?: "날짜 고르기") }
             if (due != null) {
-                OutlinedButton(onClick = { pickingTime = true }) { Text(due.time?.toString() ?: "시각 고르기") }
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { pickingTime = true }) { Text(due.time?.toString() ?: "시각 고르기") }
                 TextButton(onClick = { onChange(null) }) { Text("지우기") }
             }
         }
