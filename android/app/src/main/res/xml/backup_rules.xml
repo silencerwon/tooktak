@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The store folder is on Google Drive and the sync record belongs to this device only. -->
+<full-backup-content>
+    <exclude domain="file" path="store/" />
+    <exclude domain="file" path="state/" />
+</full-backup-content>
