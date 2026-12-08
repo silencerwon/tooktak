@@ -24,8 +24,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -48,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.silencerwon.tooktak.sync.RunState
-import io.github.silencerwon.tooktak.ui.common.Announcements
 import io.github.silencerwon.tooktak.ui.common.DueValue
 import io.github.silencerwon.tooktak.ui.common.app
 import io.github.silencerwon.tooktak.ui.common.isFinished
@@ -70,10 +67,8 @@ fun ListScreen(
     val model: ListViewModel = viewModel { ListViewModel(app.core, app.runner, app.announcer) }
     val ui by model.ui.collectAsStateWithLifecycle()
     val connect = rememberConnect()
-    val snackbars = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
-    Announcements(app.announcer, snackbars)
 
     Scaffold(
         topBar = {
@@ -95,7 +90,6 @@ fun ListScreen(
                 Icon(Icons.Filled.Add, contentDescription = "할 일 등록")
             }
         },
-        snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             val run = ui.run

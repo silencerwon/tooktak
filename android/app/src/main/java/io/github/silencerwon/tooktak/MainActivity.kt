@@ -9,14 +9,21 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -24,6 +31,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.silencerwon.tooktak.fill.copyShared
+import io.github.silencerwon.tooktak.ui.common.Announcements
 import io.github.silencerwon.tooktak.ui.detail.DetailScreen
 import io.github.silencerwon.tooktak.ui.form.FormRequest
 import io.github.silencerwon.tooktak.ui.form.FormScreen
@@ -33,6 +41,9 @@ import io.github.silencerwon.tooktak.ui.settings.SettingsScreen
 import io.github.silencerwon.tooktak.ui.theme.TooktakTheme
 import io.github.silencerwon.tooktak.ui.trash.TrashScreen
 import kotlinx.coroutines.launch
+
+/** Keeps the messages above the list's + button. */
+private val SNACKBAR_LIFT = 88.dp
 
 /** What another app shared, once its pictures are copied. `key` tells one sharing from the next. */
 private data class Share(val input: SharedInput, val key: Long)
@@ -51,15 +62,28 @@ class MainActivity : ComponentActivity() {
             TooktakTheme {
                 Surface(Modifier.fillMaxSize()) {
                     val shared = share
-                    when {
-                        reading ->
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator()
-                            }
-                        // Shared: only the form, then back to the app that shared.
-                        shared != null ->
-                            FormScreen(FormRequest.Shared(shared.input, shared.key), onClose = ::finish)
-                        else -> Screens()
+                    Box(Modifier.fillMaxSize()) {
+                        when {
+                            reading ->
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator()
+                                }
+                            // Shared: only the form, then back to the app that shared.
+                            shared != null ->
+                                FormScreen(FormRequest.Shared(shared.input, shared.key), onClose = ::finish)
+                            else -> Screens()
+                        }
+                        // One place for every screen: a message said while leaving a screen
+                        // (deleting from the detail) still shows on the next one.
+                        val snackbars = remember { SnackbarHostState() }
+                        Announcements((application as TooktakApp).announcer, snackbars)
+                        SnackbarHost(
+                            snackbars,
+                            Modifier.align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .imePadding()
+                                .padding(bottom = SNACKBAR_LIFT),
+                        )
                     }
                 }
             }
@@ -82,6 +106,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val app = application as TooktakApp
             val images = copyShared(this@MainActivity, uris, app.sharedDir)
+            val lost = uris.size - images.size
+            if (lost > 0) app.announcer.say("사진 ${lost}장을 읽지 못함")
             share = Share(SharedInput(text, images), System.nanoTime())
             reading = false
         }
