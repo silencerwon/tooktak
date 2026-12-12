@@ -186,7 +186,16 @@ const WEEKDAYS: [&str; 7] = [
 ];
 
 fn relative_date(text: &Text, today: NaiveDate) -> Day {
-    for (word, ahead) in [("오늘", 0), ("내일", 1), ("모레", 2), ("글피", 3)] {
+    // "내일모레" is the day after tomorrow, so it is looked for before "내일".
+    let words = [
+        ("오늘", 0),
+        ("내일모레", 2),
+        ("내일 모레", 2),
+        ("내일", 1),
+        ("모레", 2),
+        ("글피", 3),
+    ];
+    for (word, ahead) in words {
         if text.has(word) {
             return Day::Found(today + Duration::days(ahead));
         }
