@@ -1,6 +1,6 @@
 # Design: 안드로이드 앱의 겉모습
 
-**Feature**: `005-android-app` | **Date**: 2026-12-09 | **Status**: 구현함 (2026-12-09), 사용자의 확인 전
+**Feature**: `005-android-app` | **Date**: 2026-12-09 | **Status**: 구현함 (2026-12-09), 사용자가 확인함 (2026-12-12)
 
 - 앱의 색, 로고, 화면 부품의 모양, 움직임을 정함
 - 화면의 구성과 동작은 바꾸지 않음: [contracts/screens.md](./contracts/screens.md)를 그대로 따름
