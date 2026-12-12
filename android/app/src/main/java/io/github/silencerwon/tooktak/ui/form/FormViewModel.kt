@@ -76,7 +76,8 @@ class FormViewModel(
         _state.value = FormState.shared(input.text, input.images, FillState.Running)
         fill = viewModelScope.launch {
             val image = input.images.firstOrNull()?.let { picture(it) }
-            val outcome = filling.fill(input.text, image, hasImage = input.images.isNotEmpty())
+            // A picture that could not be read is not mentioned to the model.
+            val outcome = filling.fill(input.text, image)
             _state.update { state ->
                 when (outcome) {
                     is FillOutcome.Done -> state.filled(outcome.draft)

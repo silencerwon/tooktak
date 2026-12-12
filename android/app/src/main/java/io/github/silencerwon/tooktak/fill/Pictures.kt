@@ -39,6 +39,20 @@ suspend fun pictureForModel(path: String): Bitmap? =
     }
 
 /**
+ * True when a shared file is a picture. `type` is what the app that holds the file says it
+ * is; when it says nothing, `shared`, the type of the whole sharing, is believed.
+ */
+fun isPictureType(type: String?, shared: String?): Boolean = (type ?: shared).orEmpty().startsWith("image/")
+
+/** The pictures among the shared files, in the order they were shared. */
+suspend fun picturesOf(context: Context, uris: List<Uri>, shared: String?): List<Uri> =
+    withContext(Dispatchers.IO) {
+        uris.filter { uri ->
+            isPictureType(runCatching { context.contentResolver.getType(uri) }.getOrNull(), shared)
+        }
+    }
+
+/**
  * Copies shared pictures into the app's cache, in the order they were shared. The address
  * another app gave may stop working when the activity ends, so the copy is made at once.
  */

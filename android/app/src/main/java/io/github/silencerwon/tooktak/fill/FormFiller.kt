@@ -45,6 +45,8 @@ class Filling(
 ) {
     suspend fun fill(text: String, image: Bitmap?, hasImage: Boolean = image != null): FillOutcome {
         if (filler.availability() != Availability.Ready) return FillOutcome.Unavailable
+        // With no text and no picture the model would make a task up.
+        if (text.isBlank() && !hasImage) return FillOutcome.Failed
         return try {
             val reply = withTimeout(timeoutMs) { filler.run(prompt(text, hasImage), image) }
             parse(reply)?.let(FillOutcome::Done) ?: FillOutcome.Failed

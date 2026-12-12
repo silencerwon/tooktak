@@ -81,7 +81,12 @@ class FillingTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun model(filler: FakeFiller, door: FakeDoor = FakeDoor(), parse: (String) -> Draft? = { draft }) =
-        FormViewModel(door, Filling(filler, prompt = { text, _ -> "지시문: $text" }, parse = parse))
+        FormViewModel(door, Filling(
+                filler,
+                prompt = { text, hasImage -> if (hasImage) "지시문(사진): $text" else "지시문: $text" },
+                parse = parse,
+            ),
+        )
 
     @Test
     fun theSharedTextIsThereAtOnceAndTheRestIsFilled() = runTest {
@@ -169,6 +174,29 @@ class FillingTest {
             assertEquals("문자", state.sourceText)
             assertEquals(listOf("/cache/a.jpg"), state.attachments)
         }
+    }
+
+    /** The fake decoder of these tests reads no picture, like a file that is not one. */
+    @Test
+    fun aPictureThatCannotBeReadIsNotMentionedToTheModel() = runTest {
+        val filler = FakeFiller()
+        val model = model(filler)
+        model.openShared(SharedInput("문자", listOf("/cache/a.jpg")))
+        advanceUntilIdle()
+        assertEquals(listOf("지시문: 문자"), filler.prompts)
+        assertEquals(FillState.Done, model.state.value.filling)
+        assertEquals(listOf("/cache/a.jpg"), model.state.value.attachments)
+    }
+
+    @Test
+    fun withNoTextAndNoReadablePictureTheModelIsNotRun() = runTest {
+        val filler = FakeFiller()
+        val model = model(filler)
+        model.openShared(SharedInput("  ", listOf("/cache/a.jpg")))
+        advanceUntilIdle()
+        assertEquals(0, filler.calls)
+        assertEquals(FillState.Failed, model.state.value.filling)
+        assertEquals("", model.state.value.title.value)
     }
 
     @Test
