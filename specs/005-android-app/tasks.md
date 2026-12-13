@@ -153,7 +153,7 @@
   - 완료와 되돌리기 (수정과 삭제의 버튼은 US2에서 붙임)
 - [x] T030 [US1] `…/tooktak/ui/list/NoticeSheet.kt`에 정리의 알림을 구현 (FR-017, `contracts/screens.md`의 "정리의 알림")
 - [x] T031 [US1] `./gradlew test`와 `cargo test --workspace`를 통과시키고 커밋
-- [ ] T032 [US1] (실제 기기) `quickstart.md`의 3-1, 3-2, 3-3을 실행하고 검증 기록에 적음
+- [x] T032 [US1] (실제 기기) `quickstart.md`의 3-1, 3-2, 3-3을 실행하고 검증 기록에 적음
 
 **Checkpoint**: 휴대폰에서 목록을 보고 완료로 바꾸며 Mac과 맞음
 
