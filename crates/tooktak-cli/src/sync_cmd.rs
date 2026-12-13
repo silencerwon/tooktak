@@ -8,14 +8,29 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
+use crate::login;
+use crate::secrets::{self, Client};
 use tooktak_core::{Store, Timestamp};
 use tooktak_drive::dir::{self, DirRemote};
 use tooktak_drive::drive::{Drive, in_drive_app_folder};
 use tooktak_drive::record::{self, Record};
-use tooktak_drive::secrets::{self, Client};
-use tooktak_drive::{Outcome as Synced, Remote, SyncError, oauth};
+use tooktak_drive::{Outcome as Synced, Remote, SyncError};
 
 use crate::output::Failure;
+
+/// Overrides the folder that holds the per-device records (tests use it).
+const STATE_DIR_ENV: &str = "TOOKTAK_STATE_DIR";
+
+/// The folder for per-device state on this Mac: `~/Library/Application Support/tooktak`.
+pub fn state_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os(STATE_DIR_ENV).filter(|dir| !dir.is_empty()) {
+        return PathBuf::from(dir);
+    }
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    home.join("Library/Application Support/tooktak")
+}
 
 /// What a `sync` run reports.
 pub struct SyncReport {
@@ -81,7 +96,7 @@ fn open_remote(root: &Path, record: &Record) -> Result<Box<dyn Remote>, SyncErro
     let missing = || SyncError::AuthRequired("키체인에 로그인 정보가 없음".into());
     let client = secrets::client()?.ok_or_else(missing)?;
     let refresh = secrets::token(&record::store_key(root))?.ok_or_else(missing)?;
-    let token = oauth::access_token(&client, &refresh)?;
+    let token = login::access_token(&client, &refresh)?;
     Ok(Box::new(Drive::new(token, &record.folder_id)))
 }
 
@@ -122,7 +137,9 @@ fn run(
         });
     if !dry_run {
         // The record is saved after a failure too: it holds what did get through.
-        record.save(store.root()).map_err(SyncError::from)?;
+        record
+            .save(&state_dir(), store.root())
+            .map_err(SyncError::from)?;
     }
     let out = result.map_err(|error| {
         let mut failure = Failure::from(error);
@@ -139,7 +156,7 @@ fn run(
 }
 
 pub fn sync_now(store: &Store, now: Timestamp, dry_run: bool) -> Result<SyncReport, Failure> {
-    let mut record = Record::load(store.root()).ok_or(SyncError::NotConnected)?;
+    let mut record = Record::load(&state_dir(), store.root()).ok_or(SyncError::NotConnected)?;
     run(store, &mut record, now, dry_run)
 }
 
@@ -163,7 +180,7 @@ fn client_values() -> Result<Client, Failure> {
 
 fn sign_in(root: &Path, folder: &str, no_browser: bool) -> Result<(String, usize), Failure> {
     let client = client_values()?;
-    let refresh = oauth::authorize(&client, &mut |address| {
+    let refresh = login::authorize(&client, &mut |address| {
         eprintln!("브라우저에서 Google 로그인을 마침: {address}");
         if !no_browser {
             let _ = Command::new("open")
@@ -174,7 +191,7 @@ fn sign_in(root: &Path, folder: &str, no_browser: bool) -> Result<(String, usize
         }
     })?;
     secrets::set_token(&record::store_key(root), &refresh)?;
-    let token = oauth::access_token(&client, &refresh)?;
+    let token = login::access_token(&client, &refresh)?;
     Ok(Drive::new(token, "").find_or_make_root(folder)?)
 }
 
@@ -225,10 +242,10 @@ pub fn connect(
         }
     };
     // Connecting again to the same folder keeps what is known about it.
-    let mut record = Record::load(root)
+    let mut record = Record::load(&state_dir(), root)
         .filter(|record| record.folder_id == folder_id)
         .unwrap_or_else(|| Record::new(root, &folder_id, &name));
-    record.save(root).map_err(SyncError::from)?;
+    record.save(&state_dir(), root).map_err(SyncError::from)?;
     let report = run(store, &mut record, now, false)?;
     Ok(Connection {
         folder: name,
@@ -239,13 +256,14 @@ pub fn connect(
 
 pub fn disconnect(store: &Store, forget_client: bool) -> Result<(), Failure> {
     let root = store.root();
-    let local = Record::load(root).is_some_and(|record| record.folder_id.starts_with(dir::PREFIX));
+    let local = Record::load(&state_dir(), root)
+        .is_some_and(|record| record.folder_id.starts_with(dir::PREFIX));
     if !local {
         secrets::forget_token(&record::store_key(root))?;
     }
     if forget_client {
         secrets::forget_client()?;
     }
-    Record::delete(root).map_err(SyncError::from)?;
+    Record::delete(&state_dir(), root).map_err(SyncError::from)?;
     Ok(())
 }

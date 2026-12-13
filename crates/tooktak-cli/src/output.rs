@@ -61,8 +61,8 @@ impl Extras {
             outcome,
             Outcome::Listed(_) | Outcome::SyncStatus | Outcome::Synced(_) | Outcome::Connected(_)
         );
-        let sync = shows_sync.then(|| record::status(store));
-        let pending = Record::load(store.root())
+        let sync = shows_sync.then(|| record::status(&crate::sync_cmd::state_dir(), store));
+        let pending = Record::load(&crate::sync_cmd::state_dir(), store.root())
             .map(|record| record.pending)
             .unwrap_or_default();
         // Archived copies are reported by the names `tooktak conflicts` shows.
@@ -76,35 +76,32 @@ impl Extras {
         };
         let reconciled = events
             .into_iter()
-            .map(|event| match event {
-                Reconciled::Renumbered { uid, title, prev_id, id } => (
-                    json!({ "kind": "renumbered", "uid": uid, "title": title, "prev_id": prev_id, "id": id }),
-                    format!("번호가 겹쳐서 \"{title}\"의 번호를 {prev_id}에서 {id}(으)로 바꿈"),
-                ),
-                Reconciled::Merged { uid, id, title, files } => {
-                    let names: Vec<&str> = archive
-                        .iter()
-                        .filter(|c| files.contains(&c.file))
-                        .map(|c| c.name.as_str())
-                        .collect();
-                    (
-                        json!({ "kind": "merged", "uid": uid, "id": id, "title": title, "conflicts": names }),
-                        format!(
-                            "{id}번 \"{title}\"의 다른 사본 {}개를 충돌 보관함에 둠 (tooktak conflicts)",
-                            files.len()
-                        ),
-                    )
-                }
-                Reconciled::KeptAfterTrash { uid, id, title } => (
-                    json!({ "kind": "kept_after_trash", "uid": uid, "id": id, "title": title }),
-                    format!("{id}번 \"{title}\"은(는) 삭제한 뒤에 고친 내용이 있어서 목록에 남김"),
-                ),
-                Reconciled::TrashedAfterEdit { uid, id, title } => (
-                    json!({ "kind": "trashed_after_edit", "uid": uid, "id": id, "title": title }),
-                    format!(
-                        "{id}번 \"{title}\"은(는) 고친 뒤에 삭제해서 휴지통에 둠, 고친 내용은 충돌 보관함에 둠"
-                    ),
-                ),
+            .map(|event| {
+                let value = match &event {
+                    Reconciled::Renumbered { uid, title, prev_id, id } => {
+                        json!({ "kind": "renumbered", "uid": uid, "title": title, "prev_id": prev_id, "id": id })
+                    }
+                    Reconciled::Merged { uid, id, title, files } => {
+                        let names: Vec<&str> = archive
+                            .iter()
+                            .filter(|c| files.contains(&c.file))
+                            .map(|c| c.name.as_str())
+                            .collect();
+                        json!({ "kind": "merged", "uid": uid, "id": id, "title": title, "conflicts": names })
+                    }
+                    Reconciled::KeptAfterTrash { uid, id, title } => {
+                        json!({ "kind": "kept_after_trash", "uid": uid, "id": id, "title": title })
+                    }
+                    Reconciled::TrashedAfterEdit { uid, id, title } => {
+                        json!({ "kind": "trashed_after_edit", "uid": uid, "id": id, "title": title })
+                    }
+                };
+                // The command that shows the archive is this program's own hint.
+                let hint = match event {
+                    Reconciled::Merged { .. } => " (tooktak conflicts)",
+                    _ => "",
+                };
+                (value, format!("{}{hint}", event.notice()))
             })
             .collect();
         Extras {

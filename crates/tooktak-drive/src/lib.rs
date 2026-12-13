@@ -4,10 +4,9 @@
 pub mod dir;
 pub mod drive;
 pub mod error;
-pub mod oauth;
+pub mod http;
 pub mod record;
 pub mod remote;
-pub mod secrets;
 pub mod sync;
 
 pub use error::SyncError;

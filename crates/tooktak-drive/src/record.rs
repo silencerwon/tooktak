@@ -5,22 +5,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
-use std::{env, fs, io};
+use std::{fs, io};
 
 use serde::{Deserialize, Serialize};
 use tooktak_core::reconcile::sha256_hex;
 use tooktak_core::syncplan::{self, Base, LocalFile};
 use tooktak_core::{Store, store::write_atomic};
-
-/// Overrides the folder that holds the records (tests use it).
-pub const STATE_DIR_ENV: &str = "TOOKTAK_STATE_DIR";
-
-static STATE_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-
-/// Fixes the record folder for this process. The first call wins.
-pub fn set_state_dir(dir: PathBuf) {
-    let _ = STATE_DIR.set(dir);
-}
 
 /// Size and modification time that no file has: the hash is computed again.
 const NEVER: (u64, u64) = (u64::MAX, 0);
@@ -66,28 +56,16 @@ fn absolute(root: &Path) -> PathBuf {
         .unwrap_or_else(|_| root.to_path_buf())
 }
 
-/// The folder for per-device state: `~/Library/Application Support/tooktak`.
-pub fn state_dir() -> PathBuf {
-    if let Some(dir) = STATE_DIR.get() {
-        return dir.clone();
-    }
-    if let Some(dir) = env::var_os(STATE_DIR_ENV).filter(|dir| !dir.is_empty()) {
-        return PathBuf::from(dir);
-    }
-    let home = env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-    home.join("Library/Application Support/tooktak")
-}
-
 /// The name of a store folder in the record folder and in the keychain.
 pub fn store_key(root: &Path) -> String {
     let path = absolute(root);
     sha256_hex(path.to_string_lossy().as_bytes())[..16].to_string()
 }
 
-pub fn record_path(root: &Path) -> PathBuf {
-    state_dir()
-        .join("sync")
-        .join(format!("{}.json", store_key(root)))
+/// Where the record of a store folder is kept. `state` is the folder for per-device state;
+/// the caller decides where that is on its platform.
+pub fn record_path(state: &Path, root: &Path) -> PathBuf {
+    state.join("sync").join(format!("{}.json", store_key(root)))
 }
 
 /// Size and modification time of a file.
@@ -112,14 +90,14 @@ impl Record {
     }
 
     /// The record of a store folder. A missing or broken file is no record.
-    pub fn load(root: &Path) -> Option<Record> {
-        let text = fs::read_to_string(record_path(root)).ok()?;
+    pub fn load(state: &Path, root: &Path) -> Option<Record> {
+        let text = fs::read_to_string(record_path(state, root)).ok()?;
         let record: Record = serde_json::from_str(&text).ok()?;
         (!record.folder_id.is_empty()).then_some(record)
     }
 
-    pub fn save(&self, root: &Path) -> io::Result<()> {
-        let path = record_path(root);
+    pub fn save(&self, state: &Path, root: &Path) -> io::Result<()> {
+        let path = record_path(state, root);
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
         }
@@ -127,8 +105,8 @@ impl Record {
         write_atomic(&path, text.as_bytes()).map_err(io::Error::other)
     }
 
-    pub fn delete(root: &Path) -> io::Result<()> {
-        match fs::remove_file(record_path(root)) {
+    pub fn delete(state: &Path, root: &Path) -> io::Result<()> {
+        match fs::remove_file(record_path(state, root)) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
             _ => Ok(()),
         }
@@ -150,7 +128,14 @@ impl Record {
 
     /// Notes that `path` has `hash` on both sides.
     pub fn settle(&mut self, root: &Path, path: &str, id: &str, hash: &str) {
-        let (size, mtime_ns) = stat(&root.join(path)).unwrap_or(NEVER);
+        self.settle_seen(path, id, hash, stat(&root.join(path)).unwrap_or(NEVER));
+    }
+
+    /// `settle` for a file that was read a while ago: `seen` is its size and modification
+    /// time from before the reading. A file edited since then no longer matches them, so
+    /// the next synchronization hashes it again and finds the edit.
+    pub fn settle_seen(&mut self, path: &str, id: &str, hash: &str, seen: (u64, u64)) {
+        let (size, mtime_ns) = seen;
         self.files.insert(
             path.to_string(),
             FileRecord {
@@ -275,10 +260,10 @@ pub fn to_upload(root: &Path, record: &Record) -> usize {
     changed + deleted
 }
 
-pub fn status(store: &Store) -> Status {
+pub fn status(state: &Path, store: &Store) -> Status {
     let root = store.root();
     let conflicts = store.conflict_count();
-    let Some(record) = Record::load(root) else {
+    let Some(record) = Record::load(state, root) else {
         return Status {
             conflicts,
             ..Status::default()

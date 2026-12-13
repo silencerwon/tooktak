@@ -7,7 +7,7 @@ use std::path::Path;
 use tooktak_core::model::parse_timestamp;
 use tooktak_core::reconcile::sha256_hex;
 use tooktak_core::syncplan::RemoteFile;
-use tooktak_core::{NewTask, Store, TaskEdit, Timestamp};
+use tooktak_core::{NewTask, Status, Store, TaskEdit, Timestamp};
 use tooktak_drive::sync::sync_with;
 use tooktak_drive::{Outcome, Record, Remote, SyncError, sync};
 
@@ -24,6 +24,8 @@ struct Fake {
     offline: bool,
     /// How many files each group of new files held.
     groups: Vec<usize>,
+    /// What the user does on this device while the next upload is on its way.
+    meanwhile: Option<Box<dyn FnOnce()>>,
 }
 
 impl Fake {
@@ -92,6 +94,9 @@ impl Remote for Fake {
 
     fn create(&mut self, path: &str, bytes: &[u8]) -> Result<RemoteFile, SyncError> {
         self.check(path)?;
+        if let Some(act) = self.meanwhile.take() {
+            act();
+        }
         self.uploads += 1;
         let id = self.put(path, bytes);
         Ok(RemoteFile {
@@ -104,6 +109,9 @@ impl Remote for Fake {
 
     fn update(&mut self, id: &str, bytes: &[u8]) -> Result<String, SyncError> {
         self.check(&self.path_of(id))?;
+        if let Some(act) = self.meanwhile.take() {
+            act();
+        }
         self.uploads += 1;
         self.files.get_mut(id).unwrap().1 = bytes.to_vec();
         Ok(sha256_hex(bytes))
@@ -311,6 +319,53 @@ fn a_remote_file_that_changed_just_before_the_upload_is_not_overwritten() {
     assert_eq!(mac.titles(), [(1, "휴대폰이 고침".to_string())]);
     assert_eq!(mac.store.conflicts().unwrap().len(), 1);
     settle(&mut mac, &mut phone, &mut drive);
+}
+
+#[test]
+fn an_edit_made_while_the_file_goes_up_is_not_lost() {
+    let (mut mac, mut phone, mut drive) = pair();
+    let status = |status: Status, when: &'static str| {
+        let root = mac.store.root().to_path_buf();
+        move || {
+            let edit = TaskEdit {
+                status: Some(status),
+                ..Default::default()
+            };
+            Store::open(root).unwrap().edit(1, edit, at(when)).unwrap();
+        }
+    };
+    // Marked done, then undone while the first change is still being sent.
+    status(Status::Done, "2026-12-05T10:00:00+09:00")();
+    drive.meanwhile = Some(Box::new(status(Status::Todo, "2026-12-05T10:00:02+09:00")));
+    mac.sync(&mut drive);
+    // Without the edit going up, the phone would show the task as done.
+    settle(&mut mac, &mut phone, &mut drive);
+    assert_eq!(
+        phone.store.load().unwrap().tasks[0].task.status,
+        Status::Todo
+    );
+}
+
+#[test]
+fn an_edit_made_while_a_new_file_goes_up_is_not_lost() {
+    let (mut mac, mut phone, mut drive) = pair();
+    let id = mac.add("새 할 일", "2026-12-05T10:00:00+09:00");
+    let root = mac.store.root().to_path_buf();
+    drive.meanwhile = Some(Box::new(move || {
+        let edit = TaskEdit {
+            status: Some(Status::Done),
+            ..Default::default()
+        };
+        let store = Store::open(root).unwrap();
+        store
+            .edit(id, edit, at("2026-12-05T10:00:02+09:00"))
+            .unwrap();
+    }));
+    mac.sync(&mut drive);
+    settle(&mut mac, &mut phone, &mut drive);
+    let tasks = phone.store.load().unwrap().tasks;
+    let new = tasks.iter().find(|stored| stored.task.id == id).unwrap();
+    assert_eq!(new.task.status, Status::Done);
 }
 
 #[test]

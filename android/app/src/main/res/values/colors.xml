@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The same numbers as ui/theme/Palette.kt, for what is drawn before Compose. -->
+    <color name="point">#D85A30</color>
+    <color name="ground">#FAFAF8</color>
+</resources>
