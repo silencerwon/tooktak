@@ -101,6 +101,27 @@ class SyncRunnerTest {
     }
 
     @Test
+    fun aConnectionAskedForWhileRunningIsMadeAfterwards() = runTest {
+        val s = Setup(this)
+        s.door.hold = true
+        s.runner.request()
+        runCurrent()
+
+        s.runner.connect("fresh")
+        runCurrent()
+        assertEquals(listOf("sync:t1"), s.door.calls)
+
+        s.door.gates.removeFirst().complete(Unit)
+        runCurrent()
+        assertEquals(listOf("sync:t1", "connect:fresh"), s.door.calls)
+
+        s.door.gates.removeFirst().complete(Unit)
+        runCurrent()
+        assertEquals(2, s.door.calls.size)
+        assertEquals(RunState.Idle, s.runner.state.value)
+    }
+
+    @Test
     fun nothingStartsWhenNotConnected() = runTest {
         val s = Setup(this, connected = false)
         s.runner.request()

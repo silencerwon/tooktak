@@ -7,6 +7,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import io.github.silencerwon.tooktak.core.Core
 import io.github.silencerwon.tooktak.fill.Filling
 import io.github.silencerwon.tooktak.fill.NanoFormFiller
+import io.github.silencerwon.tooktak.fill.clearShared
 import io.github.silencerwon.tooktak.sync.Auth
 import io.github.silencerwon.tooktak.sync.SyncRunner
 import io.github.silencerwon.tooktak.ui.common.Announcer
@@ -16,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import uniffi.tooktak_mobile.Tooktak
 import uniffi.tooktak_mobile.fillParse
 import uniffi.tooktak_mobile.fillPrompt
@@ -55,6 +57,11 @@ class TooktakApp : Application() {
     val sharedDir: File
         get() = File(cacheDir, "shared")
 
+    /** Runs work that has to finish after the screen that asked for it is gone. */
+    fun background(block: suspend () -> Unit) {
+        scope.launch { block() }
+    }
+
     override fun onCreate() {
         super.onCreate()
         val store = File(filesDir, "store")
@@ -62,6 +69,10 @@ class TooktakApp : Application() {
         core = Core(Tooktak.open(store.path, state.path))
         auth = Auth(this)
         runner = SyncRunner(scope, core, auth, onScreen = { onScreen }, finished = core::refresh)
+
+        // Copies of shared pictures that an earlier run left behind are cleared.
+        val started = System.currentTimeMillis()
+        background { withContext(Dispatchers.IO) { clearShared(sharedDir, started) } }
 
         // A change on this device is uploaded right away.
         scope.launch { core.edits.collect { runner.request() } }

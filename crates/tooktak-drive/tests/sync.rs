@@ -26,6 +26,8 @@ struct Fake {
     groups: Vec<usize>,
     /// What the user does on this device while the next upload is on its way.
     meanwhile: Option<Box<dyn FnOnce()>>,
+    /// What the user does on this device while the next download is on its way.
+    meanwhile_down: Option<Box<dyn FnOnce()>>,
 }
 
 impl Fake {
@@ -89,6 +91,9 @@ impl Remote for Fake {
     fn download(&mut self, id: &str) -> Result<Vec<u8>, SyncError> {
         self.check(&self.path_of(id))?;
         self.downloads += 1;
+        if let Some(act) = self.meanwhile_down.take() {
+            act();
+        }
         Ok(self.files[id].1.clone())
     }
 
@@ -344,6 +349,60 @@ fn an_edit_made_while_the_file_goes_up_is_not_lost() {
         phone.store.load().unwrap().tasks[0].task.status,
         Status::Todo
     );
+}
+
+/// What the user does to task 1 of `device` while a synchronization of it is running.
+fn retitling(device: &Device, title: &'static str, when: &'static str) -> Box<dyn FnOnce()> {
+    let root = device.store.root().to_path_buf();
+    Box::new(move || {
+        let edit = TaskEdit {
+            title: Some(title.into()),
+            ..Default::default()
+        };
+        Store::open(root).unwrap().edit(1, edit, at(when)).unwrap();
+    })
+}
+
+#[test]
+fn an_edit_made_while_the_file_comes_down_is_not_lost() {
+    let (mut mac, mut phone, mut drive) = pair();
+    mac.retitle(1, "Mac이 고침", "2026-12-05T10:00:00+09:00");
+    mac.sync(&mut drive);
+    // The phone plans to fetch the Mac's edit; the user retitles the task meanwhile.
+    drive.meanwhile_down = Some(retitling(
+        &phone,
+        "휴대폰이 고침",
+        "2026-12-05T10:30:00+09:00",
+    ));
+    let out = phone.sync(&mut drive);
+    assert_eq!(out.kept_both, 1);
+    settle(&mut mac, &mut phone, &mut drive);
+    assert_eq!(mac.titles(), [(1, "휴대폰이 고침".to_string())]);
+    let kept = phone.store.conflicts().unwrap();
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].task.title, "Mac이 고침");
+}
+
+#[test]
+fn an_edit_made_while_a_removal_comes_down_keeps_the_task() {
+    let (mut mac, mut phone, mut drive) = pair();
+    let other = mac.add("다른 할 일", "2026-12-05T09:00:00+09:00");
+    settle(&mut mac, &mut phone, &mut drive);
+    mac.store
+        .remove(1, at("2026-12-05T10:00:00+09:00"))
+        .unwrap();
+    mac.retitle(other, "Mac이 고침", "2026-12-05T10:00:00+09:00");
+    mac.sync(&mut drive);
+    // The download of the other task is under way when the user edits the removed one.
+    drive.meanwhile_down = Some(retitling(
+        &phone,
+        "휴대폰이 고침",
+        "2026-12-05T10:30:00+09:00",
+    ));
+    phone.sync(&mut drive);
+    settle(&mut mac, &mut phone, &mut drive);
+    assert!(phone.titles().contains(&(1, "휴대폰이 고침".to_string())));
+    assert!(mac.titles().contains(&(1, "휴대폰이 고침".to_string())));
 }
 
 #[test]

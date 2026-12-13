@@ -187,16 +187,39 @@ impl Run<'_> {
         Ok(())
     }
 
+    /// True when the file at `path` is not what the plan saw: the user changed it while
+    /// the synchronization was running. `arriving` is the hash of what is coming down.
+    fn edited_since_plan(&self, path: &str, arriving: Option<&str>) -> bool {
+        let Ok(bytes) = fs::read(self.root().join(path)) else {
+            return false;
+        };
+        let now = sha256_hex(&bytes);
+        let planned = self.record.files.get(path).map(|file| file.hash.as_str());
+        planned != Some(now.as_str()) && arriving != Some(now.as_str())
+    }
+
+    /// Puts what came down at `path`. A file edited since the plan was made is not
+    /// overwritten: both are kept, as when both sides changed (FR-052).
+    fn land(&mut self, path: &str, id: &str, bytes: &[u8]) -> Result<(), SyncError> {
+        let hash = sha256_hex(bytes);
+        if self.edited_since_plan(path, Some(&hash)) {
+            self.save(&syncplan::side_path(path, &hash), bytes)?;
+            self.record.diverge(path, id, &hash);
+            self.out.kept_both += 1;
+        } else {
+            self.save(path, bytes)?;
+            self.record.settle(self.store.root(), path, id, &hash);
+            self.out.downloaded += 1;
+        }
+        Ok(())
+    }
+
     fn act(&mut self, action: &Action) -> Result<(), SyncError> {
         match action {
             Action::Upload { path, replace } => self.upload(path, replace.clone()),
             Action::Download { path, id, .. } => {
                 let bytes = self.remote.download(id)?;
-                self.save(path, &bytes)?;
-                self.record
-                    .settle(self.store.root(), path, id, &sha256_hex(&bytes));
-                self.out.downloaded += 1;
-                Ok(())
+                self.land(path, id, &bytes)
             }
             Action::KeepBoth { path, id, side, .. } => self.keep_both(path, id, side),
             Action::SideCopy { side, id, .. } => {
@@ -206,6 +229,10 @@ impl Run<'_> {
                 Ok(())
             }
             Action::RemoveLocal { path } => {
+                // Edited since the plan was made: the file stays and goes up next time.
+                if self.edited_since_plan(path, None) {
+                    return Ok(());
+                }
                 if is_task_file(path) {
                     self.store.retire(path, self.now)?;
                 } else {
@@ -290,16 +317,8 @@ impl Run<'_> {
                 let ids: Vec<String> = wanted.iter().map(|(_, id)| (*id).clone()).collect();
                 let results = self.remote.download_many(&ids);
                 for ((path, id), result) in wanted.into_iter().zip(results) {
-                    let saved = result.and_then(|bytes| {
-                        self.save(path, &bytes)?;
-                        Ok(sha256_hex(&bytes))
-                    });
-                    match saved {
-                        Ok(hash) => {
-                            self.record.settle(self.store.root(), path, id, &hash);
-                            self.out.downloaded += 1;
-                        }
-                        Err(error) => self.fail(path.clone(), error),
+                    if let Err(error) = result.and_then(|bytes| self.land(path, id, &bytes)) {
+                        self.fail(path.clone(), error);
                     }
                 }
             }

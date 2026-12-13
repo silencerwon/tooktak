@@ -65,6 +65,9 @@ class SyncRunner(
     private var running = false
     private var again = false
 
+    /** A token of the consent screen that arrived while a synchronization was running. */
+    private var waiting: String? = null
+
     /** Asks for a synchronization: on coming to the screen, after a change, on pulling the list. */
     fun request() = start(null)
 
@@ -73,6 +76,8 @@ class SyncRunner(
 
     private fun start(fresh: String?) {
         if (!onScreen()) return
+        // The token is kept for the next run: without it the store would stay unconnected.
+        if (fresh != null) waiting = fresh
         if (running) {
             again = true
             return
@@ -80,15 +85,16 @@ class SyncRunner(
         running = true
         scope.launch {
             try {
-                var token = fresh
                 do {
                     again = false
+                    val token = waiting
+                    waiting = null
                     once(token)
-                    token = null
-                } while (again && onScreen())
+                } while ((again || waiting != null) && onScreen())
             } finally {
                 running = false
                 again = false
+                waiting = null
                 _state.value = RunState.Idle
             }
         }

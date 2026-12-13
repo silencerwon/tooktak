@@ -12,8 +12,11 @@ import androidx.lifecycle.viewModelScope
 import io.github.silencerwon.tooktak.fill.copyShared
 import io.github.silencerwon.tooktak.fill.picturesOf
 import io.github.silencerwon.tooktak.ui.form.SharedInput
+import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What another app shared, once its pictures are copied. `key` tells one sharing from the next. */
 data class Share(val input: SharedInput, val key: Long)
@@ -45,8 +48,11 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
         val type = intent.type
         reading = true
         job?.cancel()
+        // The copies of the sharing this one replaces are not needed any more.
+        val replaced = share?.input?.images.orEmpty()
         job = viewModelScope.launch {
             val app = getApplication<TooktakApp>()
+            discard(replaced)
             // Only pictures are kept as attachments (FR-031): another file is left out.
             val pictures = picturesOf(app, uris, type)
             val others = uris.size - pictures.size
@@ -58,6 +64,15 @@ class ShareViewModel(application: Application) : AndroidViewModel(application) {
             reading = false
         }
     }
+
+    /** The activity is closed for good: what was not saved is not kept. */
+    override fun onCleared() {
+        val left = share?.input?.images.orEmpty()
+        if (left.isNotEmpty()) getApplication<TooktakApp>().background { discard(left) }
+    }
+
+    private suspend fun discard(paths: List<String>) =
+        withContext(Dispatchers.IO) { paths.forEach { File(it).delete() } }
 
     private fun streams(intent: Intent): List<Uri> =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
