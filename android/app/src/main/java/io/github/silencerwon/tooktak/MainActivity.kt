@@ -20,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -87,10 +89,17 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Leaves the screen of `entry`, once. A second press that arrives while the screen is
+ * already leaving does nothing: it would take the list away too and leave nothing to show.
+ */
+private fun NavController.leave(entry: NavBackStackEntry) {
+    if (currentBackStackEntry?.id == entry.id) popBackStack()
+}
+
 @Composable
 private fun Screens() {
     val nav = rememberNavController()
-    val back: () -> Unit = { nav.popBackStack() }
     NavHost(navController = nav, startDestination = "list") {
         composable("list") {
             ListScreen(
@@ -102,14 +111,14 @@ private fun Screens() {
         }
         composable("detail/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
             val id = (entry.arguments?.getLong("id") ?: 0L).toUInt()
-            DetailScreen(id = id, onBack = back, onEdit = { nav.navigate("form/edit/$id") })
+            DetailScreen(id = id, onBack = { nav.leave(entry) }, onEdit = { nav.navigate("form/edit/$id") })
         }
-        composable("form/new") { FormScreen(FormRequest.New, onClose = back) }
+        composable("form/new") { entry -> FormScreen(FormRequest.New, onClose = { nav.leave(entry) }) }
         composable("form/edit/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
             val id = (entry.arguments?.getLong("id") ?: 0L).toUInt()
-            FormScreen(FormRequest.Edit(id), onClose = back)
+            FormScreen(FormRequest.Edit(id), onClose = { nav.leave(entry) })
         }
-        composable("trash") { TrashScreen(onBack = back) }
-        composable("settings") { SettingsScreen(onBack = back) }
+        composable("trash") { entry -> TrashScreen(onBack = { nav.leave(entry) }) }
+        composable("settings") { entry -> SettingsScreen(onBack = { nav.leave(entry) }) }
     }
 }
