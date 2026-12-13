@@ -3,6 +3,8 @@ package io.github.silencerwon.tooktak.fill
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -24,18 +26,31 @@ suspend fun pictureForModel(path: String): Bitmap? =
             val decoded = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
                 ?: return@runCatching null
             val side = maxOf(decoded.width, decoded.height)
-            if (side <= LONG_SIDE) {
+            val scale = if (side <= LONG_SIDE) 1f else LONG_SIDE.toFloat() / side
+            val turn = turnOf(runCatching { orientationOf(path) }.getOrDefault(ExifInterface.ORIENTATION_NORMAL))
+            if (scale == 1f && turn == 0) {
                 decoded
             } else {
-                val scale = LONG_SIDE.toFloat() / side
-                Bitmap.createScaledBitmap(
-                    decoded,
-                    (decoded.width * scale).toInt().coerceAtLeast(1),
-                    (decoded.height * scale).toInt().coerceAtLeast(1),
-                    true,
-                )
+                // A camera often stores the picture lying on its side and says so in the file.
+                val matrix = Matrix().apply {
+                    postScale(scale, scale)
+                    postRotate(turn.toFloat())
+                }
+                Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
             }
         }.getOrNull()
+    }
+
+private fun orientationOf(path: String): Int =
+    ExifInterface(path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+
+/** The degrees, clockwise, that set a picture upright, from the orientation its file states. */
+fun turnOf(orientation: Int): Int =
+    when (orientation) {
+        ExifInterface.ORIENTATION_ROTATE_90, ExifInterface.ORIENTATION_TRANSPOSE -> 90
+        ExifInterface.ORIENTATION_ROTATE_180, ExifInterface.ORIENTATION_FLIP_VERTICAL -> 180
+        ExifInterface.ORIENTATION_ROTATE_270, ExifInterface.ORIENTATION_TRANSVERSE -> 270
+        else -> 0
     }
 
 /**
@@ -79,3 +94,11 @@ suspend fun copyShared(context: Context, uris: List<Uri>, dir: File): List<Strin
             }.getOrNull()
         }
     }
+
+/**
+ * Deletes the copies of shared pictures made before `before`. A copy is left behind when the
+ * app is closed by the system while the form is open; the next start of the app clears it.
+ */
+fun clearShared(dir: File, before: Long) {
+    dir.listFiles()?.forEach { file -> if (file.lastModified() < before) file.delete() }
+}
