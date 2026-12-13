@@ -246,11 +246,21 @@ fn time(text: &Text) -> Option<NaiveTime> {
         if hour.end - hour.start > 2 {
             continue;
         }
-        // `14:30`
+        // `14:30`. A colon with no minute after it (`D-3: 오후 2시`) is not a time.
         if text.at(hour.end) == Some(':') {
-            let minute = text.numbers.iter().find(|n| n.start == hour.end + 1)?;
-            let pm = matches!(half, Half::Afternoon | Half::Night) && hour.value < 12;
-            return NaiveTime::from_hms_opt(hour.value + if pm { 12 } else { 0 }, minute.value, 0);
+            let Some(minute) = text.numbers.iter().find(|n| n.start == hour.end + 1) else {
+                continue;
+            };
+            let value = match (half, hour.value) {
+                // Midnight as a deadline is the end of that day.
+                (Half::Night, 12) if minute.value == 0 => {
+                    return NaiveTime::from_hms_opt(23, 59, 0);
+                }
+                (Half::Morning | Half::Night, 12) => 0,
+                (Half::Afternoon | Half::Night, 1..=11) => hour.value + 12,
+                _ => hour.value,
+            };
+            return NaiveTime::from_hms_opt(value, minute.value, 0);
         }
         // `2시`, but not `2시간`.
         if text.at(hour.end) != Some('시') || text.at(hour.end + 1) == Some('간') {
