@@ -153,7 +153,7 @@
   - 완료와 되돌리기 (수정과 삭제의 버튼은 US2에서 붙임)
 - [x] T030 [US1] `…/tooktak/ui/list/NoticeSheet.kt`에 정리의 알림을 구현 (FR-017, `contracts/screens.md`의 "정리의 알림")
 - [x] T031 [US1] `./gradlew test`와 `cargo test --workspace`를 통과시키고 커밋
-- [ ] T032 [US1] (실제 기기) `quickstart.md`의 3-1, 3-2, 3-3을 실행하고 검증 기록에 적음
+- [x] T032 [US1] (실제 기기) `quickstart.md`의 3-1, 3-2, 3-3을 실행하고 검증 기록에 적음
 
 **Checkpoint**: 휴대폰에서 목록을 보고 완료로 바꾸며 Mac과 맞음
 
@@ -207,7 +207,7 @@
   - 삭제 뒤의 "삭제함: 제목"과 "되돌리기"
 - [x] T043 [US2] `…/tooktak/ui/trash/TrashViewModel.kt`와 `…/tooktak/ui/trash/TrashScreen.kt`에 휴지통을 구현 (`contracts/screens.md`의 "휴지통")
 - [x] T044 [US2] `./gradlew test`와 `cargo test --workspace`를 통과시키고 커밋
-- [ ] T045 [US2] (실제 기기) `quickstart.md`의 3-4, 3-5, 3-6을 실행하고 검증 기록에 적음
+- [x] T045 [US2] (실제 기기) `quickstart.md`의 3-4, 3-5, 3-6을 실행하고 검증 기록에 적음
 
 **Checkpoint**: 휴대폰에서 한 등록, 수정, 삭제가 Mac과 맞음
 
@@ -266,7 +266,8 @@
 - [x] T061 [P] `README.md`에 안드로이드 앱의 절을 더하고 `android/README.md`에 빌드와 설치 방법을 적음 ("~합니다"체)
 - [x] T062 [P] `specs/004-drive-sync/contracts/mobile-protocol.md`의 "인증"에서 Android Keystore의 문구를 이 기능의 결정(앱이 토큰을 보관하지 않음)과 맞게 고침
 - [ ] T063 시험용 앱 `spike/android-nano`를 지우고 (사용자) Google Cloud의 시험용 클라이언트와 휴대폰의 "Tooktak 시험" 앱을 지움
-- [ ] T064 `cargo test --workspace`, `cargo clippy --workspace`, `./gradlew test`를 통과시키고 `quickstart.md`의 검증 기록을 마무리
+  - 2026-12-13: 저장소의 `spike/android-nano`를 지움, 사용자가 할 두 가지가 남음
+- [x] T064 `cargo test --workspace`, `cargo clippy --workspace`, `./gradlew test`를 통과시키고 `quickstart.md`의 검증 기록을 마무리
 
 ---
 
