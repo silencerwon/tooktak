@@ -259,7 +259,7 @@
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T058 (실제 기기, 2026-12-16 이후) 시험 2의 뒷부분을 실행하고 결과를 `research.md`에 적음
+- [x] T058 (실제 기기, 2026-12-16 이후) 시험 2의 뒷부분을 실행하고 결과를 `research.md`에 적음
   - 다시 허용을 요구하면 스펙의 Assumptions에 주기를 적음
 - [x] T059 (실제 기기) `quickstart.md`의 3-12(동기화 도중의 강제 종료)를 실행하고 검증 기록에 적음
 - [x] T060 [P] 화면 낭독기용 설명과 누르는 대상의 크기를 점검 (`contracts/screens.md`의 "접근성")
