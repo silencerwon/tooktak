@@ -261,7 +261,8 @@
   - (사용자) 시험 2에만 쓴 OAuth 클라이언트 `Tooktak-second`를 Google Cloud에서 지움, `drive_spike.py test --only 5`도 이 클라이언트로 로그인하므로 시험 5보다 먼저 지우지 않음
   - 2026-12-19: `cleanup`이 키체인의 시험 항목 여섯 개를 지움, 스크립트와 폴더를 지움 (Git 기록에는 남음)
   - `cleanup`은 로그인이 만료되어 Drive의 시험 폴더를 지우지 못함
-  - 사용자가 할 일이 남음: Drive의 `tooktak-spike-b931a93f` 폴더와 Google Cloud의 `Tooktak-second`를 지움
+  - 2026-12-19: 사용자가 Drive의 `tooktak-spike-b931a93f` 폴더와 Google Cloud의 `Tooktak-second`를 지움
+    - 시험 폴더가 Drive의 휴지통에 있음을 확인함, 클라이언트의 삭제는 사용자의 말로만 확인함
 - [x] T063 (실제 계정) 로그인한 지 8일 뒤(2026-12-15 이후)에 시험 5를 실행하고 결과를 `research.md`에 적음, 7일에 만료되면 사용자에게 알리고 `spec.md`의 SC-013을 고침
 
 ---
