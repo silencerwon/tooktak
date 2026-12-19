@@ -258,7 +258,8 @@
 - [x] T060 비밀 값의 점검: 저장소, 저장 폴더, 동기화 기록, 명령의 출력에 토큰과 보안 비밀이 없는지 `grep`으로 확인하고 결과를 검증 기록에 적음 (FR-044)
 - [x] T061 `cargo test --workspace`, `cargo clippy --workspace`, `claude plugin test plugin`, `claude plugin validate plugin`을 실행하고 `quickstart.md`의 1부 전체를 다시 실행해 검증 기록에 적음
 - [ ] T062 `drive_spike.py cleanup`을 실행한 뒤 `specs/004-drive-sync/spike/`를 지움 (시험 5를 마친 뒤)
-- [ ] T063 (실제 계정) 로그인한 지 8일 뒤(2026-12-15 이후)에 시험 5를 실행하고 결과를 `research.md`에 적음, 7일에 만료되면 사용자에게 알리고 `spec.md`의 SC-013을 고침
+  - (사용자) 시험 2에만 쓴 OAuth 클라이언트 `Tooktak-second`를 Google Cloud에서 지움, `drive_spike.py test --only 5`도 이 클라이언트로 로그인하므로 시험 5보다 먼저 지우지 않음
+- [x] T063 (실제 계정) 로그인한 지 8일 뒤(2026-12-15 이후)에 시험 5를 실행하고 결과를 `research.md`에 적음, 7일에 만료되면 사용자에게 알리고 `spec.md`의 SC-013을 고침
 
 ---
 

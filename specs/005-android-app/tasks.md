@@ -259,14 +259,15 @@
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T058 (실제 기기, 2026-12-16 이후) 시험 2의 뒷부분을 실행하고 결과를 `research.md`에 적음
+- [x] T058 (실제 기기, 2026-12-16 이후) 시험 2의 뒷부분을 실행하고 결과를 `research.md`에 적음
   - 다시 허용을 요구하면 스펙의 Assumptions에 주기를 적음
 - [x] T059 (실제 기기) `quickstart.md`의 3-12(동기화 도중의 강제 종료)를 실행하고 검증 기록에 적음
 - [x] T060 [P] 화면 낭독기용 설명과 누르는 대상의 크기를 점검 (`contracts/screens.md`의 "접근성")
 - [x] T061 [P] `README.md`에 안드로이드 앱의 절을 더하고 `android/README.md`에 빌드와 설치 방법을 적음 ("~합니다"체)
 - [x] T062 [P] `specs/004-drive-sync/contracts/mobile-protocol.md`의 "인증"에서 Android Keystore의 문구를 이 기능의 결정(앱이 토큰을 보관하지 않음)과 맞게 고침
-- [ ] T063 시험용 앱 `spike/android-nano`를 지우고 (사용자) Google Cloud의 시험용 클라이언트와 휴대폰의 "Tooktak 시험" 앱을 지움
+- [x] T063 시험용 앱 `spike/android-nano`를 지우고 (사용자) Google Cloud의 시험용 클라이언트와 휴대폰의 "Tooktak 시험" 앱을 지움
   - 2026-12-13: 저장소의 `spike/android-nano`를 지움, 사용자가 할 두 가지가 남음
+  - 2026-12-17: 나머지 두 가지는 지울 것이 없음, 사용자가 확인한 클라이언트 목록에 시험용 클라이언트가 없고 휴대폰에 시험용 앱이 없음
 - [x] T064 `cargo test --workspace`, `cargo clippy --workspace`, `./gradlew test`를 통과시키고 `quickstart.md`의 검증 기록을 마무리
 
 ---
