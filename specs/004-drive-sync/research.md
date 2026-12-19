@@ -245,7 +245,8 @@
 
 ## 시험용 스크립트
 
-- 위치: `specs/004-drive-sync/spike/drive_spike.py` (Python 표준 라이브러리만 씀, 구현을 마치면 지움)
+- 위치: `specs/004-drive-sync/spike/drive_spike.py` (Python 표준 라이브러리만 씀)
+  - 2026-12-19에 지움: 시험을 마쳤고 키체인의 시험 항목도 지움, 스크립트는 Git 기록에 남음
 - 태스크의 첫 단계에서 작성함: 계획 단계에서는 아직 만들지 않음
 - 준비: quickstart.md의 "Google Cloud 설정"을 사용자가 마친 뒤에 실행함
 - 토큰과 클라이언트 값은 macOS 키체인(서비스 이름 `tooktak-drive-spike`)에만 둠
