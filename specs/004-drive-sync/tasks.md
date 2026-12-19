@@ -257,8 +257,11 @@
 - [x] T059 [P] `contracts/mobile-protocol.md`를 구현과 대조해서 고침 (FR-037~FR-042): 해시의 종류, 사본의 이름, 올리는 차례가 구현과 같은지 확인함
 - [x] T060 비밀 값의 점검: 저장소, 저장 폴더, 동기화 기록, 명령의 출력에 토큰과 보안 비밀이 없는지 `grep`으로 확인하고 결과를 검증 기록에 적음 (FR-044)
 - [x] T061 `cargo test --workspace`, `cargo clippy --workspace`, `claude plugin test plugin`, `claude plugin validate plugin`을 실행하고 `quickstart.md`의 1부 전체를 다시 실행해 검증 기록에 적음
-- [ ] T062 `drive_spike.py cleanup`을 실행한 뒤 `specs/004-drive-sync/spike/`를 지움 (시험 5를 마친 뒤)
+- [x] T062 `drive_spike.py cleanup`을 실행한 뒤 `specs/004-drive-sync/spike/`를 지움 (시험 5를 마친 뒤)
   - (사용자) 시험 2에만 쓴 OAuth 클라이언트 `Tooktak-second`를 Google Cloud에서 지움, `drive_spike.py test --only 5`도 이 클라이언트로 로그인하므로 시험 5보다 먼저 지우지 않음
+  - 2026-12-19: `cleanup`이 키체인의 시험 항목 여섯 개를 지움, 스크립트와 폴더를 지움 (Git 기록에는 남음)
+  - `cleanup`은 로그인이 만료되어 Drive의 시험 폴더를 지우지 못함
+  - 사용자가 할 일이 남음: Drive의 `tooktak-spike-b931a93f` 폴더와 Google Cloud의 `Tooktak-second`를 지움
 - [x] T063 (실제 계정) 로그인한 지 8일 뒤(2026-12-15 이후)에 시험 5를 실행하고 결과를 `research.md`에 적음, 7일에 만료되면 사용자에게 알리고 `spec.md`의 SC-013을 고침
 
 ---
